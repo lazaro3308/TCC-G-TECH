@@ -64,6 +64,7 @@ jobs:
         run: |
           node --check server/index.js
           node --check server/utils/validation.js
+          node --check server/utils/mobile-auth.js
           node --check server/scripts/criar-admin.js
           node --check server/scripts/criar-tecnico.js
           npm test --prefix server
