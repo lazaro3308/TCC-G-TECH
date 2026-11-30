@@ -89,14 +89,14 @@ app.use((req, res, next) => {
 
 const emailOK = isValidEmail;
 
-function issueSession(res, user) {
+function issueSession(res, user, { setCookie = true } = {}) {
   const token = jwt.sign(
     { sub: String(user.id), perfil: user.perfil },
     secret,
     { expiresIn: "8h", issuer: "gtech-api", audience: "gtech-client" },
   );
-  // O cookie mantém a sessão web; o token só é incluído no JSON para clientes móveis.
-  res.cookie("gtech_session", token, cookie);
+  // Navegadores mantêm a sessão HTTP-only; apps nativos recebem o token no JSON.
+  if (setCookie) res.cookie("gtech_session", token, cookie);
   return token;
 }
 
@@ -180,9 +180,10 @@ app.post("/auth/register", authLimit, async (req, res) => {
       perfil: "cliente",
       empresa: empresa || "",
     };
-    const token = issueSession(res, user);
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
     const response = { usuario: user };
-    if (isMobileClient(req)) response.token = token;
+    if (mobileClient) response.token = token;
     return res.status(201).json(response);
   } catch (error) {
     return res.status(error.code === "ER_DUP_ENTRY" ? 409 : 500).json({
@@ -212,9 +213,10 @@ app.post("/auth/register-technician", authLimit, async (req, res) => {
       [nome.trim(), normalizedEmail, await bcrypt.hash(senha, 12), telefone?.trim() || null],
     );
     const user = { id: result.insertId, nome: nome.trim(), email: normalizedEmail, perfil: "tecnico", empresa: "" };
-    const token = issueSession(res, user);
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
     const response = { mensagem: "Cadastro técnico concluído. Sua conta já está ativa.", usuario: user };
-    if (isMobileClient(req)) response.token = token;
+    if (mobileClient) response.token = token;
     return res.status(201).json(response);
   } catch (error) {
     console.error("Cadastro técnico:", error.code);
@@ -240,7 +242,8 @@ app.post("/auth/login", authLimit, async (req, res) => {
     if (!user || !passwordMatches || !user.ativo || user.perfil !== perfil) {
       return res.status(401).json({ mensagem: "E-mail, senha ou perfil incorretos." });
     }
-    const token = issueSession(res, user);
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
     const response = {
       usuario: {
         id: user.id,
@@ -250,7 +253,7 @@ app.post("/auth/login", authLimit, async (req, res) => {
         empresa: user.empresa || "",
       },
     };
-    if (isMobileClient(req)) response.token = token;
+    if (mobileClient) response.token = token;
     return res.json(response);
   } catch (error) {
     console.error("Login:", error.code);
