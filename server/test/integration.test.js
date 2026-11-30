@@ -130,6 +130,25 @@ async function main() {
     const mobileCookies = mobileLogin.headers.getSetCookie?.() || [];
     assert.equal(mobileCookies.some(value => value.startsWith("gtech_session=")), false);
 
+    const mobileRegister = await fetch(baseUrl + "/auth/register", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Client-Type": "mobile",
+      },
+      body: JSON.stringify({
+        nome: "Cliente Cadastro Mobile",
+        email: "cliente.mobile@gtech.test",
+        senha: "SenhaMobile123!",
+      }),
+    });
+    await expectStatus(mobileRegister, 201);
+    const mobileRegistrationPayload = await mobileRegister.json();
+    assert.equal(mobileRegistrationPayload.usuario.perfil, "cliente");
+    assert.equal(typeof mobileRegistrationPayload.token, "string");
+    const mobileRegistrationCookies = mobileRegister.headers.getSetCookie?.() || [];
+    assert.equal(mobileRegistrationCookies.some(value => value.startsWith("gtech_session=")), false);
+
     const mobileTicketResponse = await fetch(baseUrl + "/chamados", {
       method: "POST",
       headers: {
