@@ -109,6 +109,90 @@ async function main() {
     await expectStatus(customerResponse, 201);
     const customerCookie = cookieFrom(customerResponse);
 
+    // O aplicativo recebe JWT no JSON, sem criar cookie de navegador.
+    const mobileLogin = await fetch(baseUrl + "/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Client-Type": "mobile",
+      },
+      body: JSON.stringify({
+        email: "cliente.integracao@gtech.test",
+        senha: "SenhaCliente123!",
+        perfil: "cliente",
+      }),
+    });
+    await expectStatus(mobileLogin, 200);
+    const mobileSession = await mobileLogin.json();
+    assert.equal(mobileSession.usuario.perfil, "cliente");
+    assert.equal(typeof mobileSession.token, "string");
+    assert.ok(mobileSession.token.length > 30);
+    const mobileCookies = mobileLogin.headers.getSetCookie?.() || [];
+    assert.equal(mobileCookies.some(value => value.startsWith("gtech_session=")), false);
+
+    const mobileRegister = await fetch(baseUrl + "/auth/register", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Client-Type": "mobile",
+      },
+      body: JSON.stringify({
+        nome: "Cliente Cadastro Mobile",
+        email: "cliente.mobile@gtech.test",
+        senha: "SenhaMobile123!",
+      }),
+    });
+    await expectStatus(mobileRegister, 201);
+    const mobileRegistrationPayload = await mobileRegister.json();
+    assert.equal(mobileRegistrationPayload.usuario.perfil, "cliente");
+    assert.equal(typeof mobileRegistrationPayload.token, "string");
+    const mobileRegistrationCookies = mobileRegister.headers.getSetCookie?.() || [];
+    assert.equal(mobileRegistrationCookies.some(value => value.startsWith("gtech_session=")), false);
+
+    const mobileTicketResponse = await fetch(baseUrl + "/chamados", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + mobileSession.token,
+      },
+      body: JSON.stringify({
+        titulo: "Chamado pelo aplicativo",
+        categoria: "Software",
+        prioridade: "Normal",
+        descricao: "Solicitação aberta pelo cliente usando a autenticação do aplicativo móvel.",
+      }),
+    });
+    await expectStatus(mobileTicketResponse, 201);
+    const mobileTicketPayload = await mobileTicketResponse.json();
+    assert.ok(mobileTicketPayload.chamado.codigo.startsWith("GT-"));
+
+    const mobileQueueResponse = await fetch(baseUrl + "/chamados", {
+      headers: { Authorization: "Bearer " + mobileSession.token },
+    });
+    await expectStatus(mobileQueueResponse, 200);
+    const mobileQueue = await mobileQueueResponse.json();
+    assert.ok(mobileQueue.chamados.some(ticket => ticket.codigo === mobileTicketPayload.chamado.codigo));
+
+    const invalidBearerWithValidCookie = await fetch(baseUrl + "/chamados", {
+      headers: {
+        Authorization: "Bearer token-malformado",
+        Cookie: customerCookie,
+      },
+    });
+    await expectStatus(invalidBearerWithValidCookie, 401);
+
+    const mobilePreflight = await fetch(baseUrl + "/auth/login", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:5175",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type,x-client-type",
+      },
+    });
+    assert.equal(mobilePreflight.status, 204);
+    const allowedHeaders = mobilePreflight.headers.get("access-control-allow-headers") || "";
+    assert.match(allowedHeaders.toLowerCase(), /x-client-type/);
+
     const ticketResponse = await fetch(baseUrl + "/chamados", {
       method: "POST",
       headers: {
@@ -183,7 +267,7 @@ async function main() {
     });
     assert.equal(blockedOrigin.status, 403);
 
-    console.log("Integração aprovada: cadastro de cliente, abertura de chamado, cadastro/login direto de técnico, fila técnica, duplicidade e política de origem.");
+    console.log("Integração aprovada: sessões web e móveis, Bearer sem Origin, rejeição de token inválido, CORS, cadastro de cliente/técnico, abertura de chamados, fila técnica e política de origem.");
   } finally {
     if (child.exitCode === null) {
       await new Promise(resolve => {
