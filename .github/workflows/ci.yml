@@ -48,7 +48,8 @@ jobs:
       - name: Executar verificações em larguras de celular, tablet e desktop
         run: node client/test/responsive.cjs
 
-  server:    name: Testes da API e integração MySQL
+  server:
+    name: Testes da API e integração MySQL
     runs-on: ubuntu-latest
     services:
       mysql:
