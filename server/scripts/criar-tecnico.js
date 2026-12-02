@@ -11,7 +11,7 @@ const { stdin: input, stdout: output } = require("node:process");
   const senha = await rl.question("Senha forte (mínimo 12 caracteres): ");
   rl.close();
 
-  if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || senha.length < 12) {
+  if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || senha.length < 12){
     console.error("Dados inválidos. Informe nome, e-mail válido e senha com pelo menos 12 caracteres.");
     process.exit(1);
   }
