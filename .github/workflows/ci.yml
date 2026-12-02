@@ -44,7 +44,7 @@ jobs:
       - name: Instalar navegador de teste
         run: |
           npm install --prefix client --no-save --package-lock=false playwright
-          npx --prefix client playwright install --with-deps chromium
+          cd client && npx playwright install --with-deps chromium
       - name: Executar verificações em larguras de celular, tablet e desktop
         run: node client/test/responsive.cjs
 
