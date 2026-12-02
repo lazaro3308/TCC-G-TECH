@@ -2137,3 +2137,27 @@ tbody tr:hover {
   font-size: 11px;
   font-weight: 800;
 }
+
+/* AJUSTES FINAIS DE RESPONSIVIDADE E ACESSIBILIDADE */
+html, body, #root { width: 100%; max-width: 100%; }
+body { overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+input, select, textarea { max-width: 100%; }
+button, a, input, select, textarea { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--green, #39ff14); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .sidebar { width: min(290px, 86vw); max-width: 86vw; }
+  .topbar, .page-content { min-width: 0; }
+  .page-content > *, .main-area > * { min-width: 0; }
+  .table-wrapper, .table-container, .tickets-table-wrapper { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .form-grid, .detail-metadata, .quick-grid { min-width: 0; }
+  .form-grid > *, .detail-metadata > *, .quick-grid > * { min-width: 0; }
+}
+@media (max-width: 380px) {
+  .topbar { gap: 8px; padding-inline: 12px; }
+  .page-content { padding-inline: 12px; }
+  .auth-form-area { padding-inline: 16px; }
+  .auth-form { width: 100%; }
+  .stats-grid { gap: 7px; }
+  .stat-card { padding: 11px; }
+}
