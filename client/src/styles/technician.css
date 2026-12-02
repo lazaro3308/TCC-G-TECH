@@ -21,3 +21,19 @@
 .tech-history-event small{color:#71806f;font-size:9px}
 @media(max-width:1100px){.tech-tools-expanded{grid-template-columns:repeat(2,minmax(0,1fr))}.tech-search{grid-column:1/-1}.tech-ticket-actions-managed{grid-template-columns:1fr 1fr}.tech-ticket-actions-managed .tech-reply{grid-column:1/-1}.tech-ticket-actions-managed button{grid-column:1/-1}}
 @media(max-width:600px){.tech-tools-expanded{grid-template-columns:1fr}.tech-search{grid-column:auto}.tech-ticket-actions-managed{grid-template-columns:1fr}.tech-ticket-actions-managed .tech-reply,.tech-ticket-actions-managed button{grid-column:auto}.tech-ticket-meta{display:grid;gap:8px}}
+
+/* Ajustes para telas estreitas e conteúdo extenso */
+.tech-shell, .tech-content, .tech-panel, .tech-ticket { min-width: 0; max-width: 100%; }
+.tech-ticket-head > div, .tech-ticket-actions > *, .tech-ticket-meta > * { min-width: 0; }
+.tech-ticket-head h2, .tech-ticket-head p, .tech-description, .tech-history-event span { overflow-wrap: anywhere; }
+.tech-user { min-width: 0; }
+.tech-user span { overflow-wrap: anywhere; }
+@media (max-width: 380px) {
+  .tech-header { padding-inline: 12px; gap: 8px; }
+  .tech-brand { gap: 8px; }
+  .tech-brand strong { font-size: 12px; }
+  .tech-user { gap: 6px; font-size: 10px; }
+  .tech-content { padding-inline: 12px; }
+  .tech-stats { gap: 8px; }
+  .tech-stats article { min-width: 0; padding: 11px; }
+}
