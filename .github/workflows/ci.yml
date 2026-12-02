@@ -27,6 +27,27 @@ jobs:
       - name: Gerar build
         run: npm run build --prefix client
 
+  responsive:
+    name: Testes responsivos do front-end
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Instalar dependências do cliente
+        run: npm ci --prefix client
+      - name: Instalar navegador de teste
+        run: |
+          npm install --prefix client --no-save --package-lock=false playwright
+          cd client && npx playwright install --with-deps chromium
+      - name: Executar verificações em larguras de celular, tablet e desktop
+        run: node client/test/responsive.cjs
+
   server:
     name: Testes da API e integração MySQL
     runs-on: ubuntu-latest
