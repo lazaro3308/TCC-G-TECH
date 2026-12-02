@@ -292,3 +292,8 @@ Este projeto está distribuído sob os termos da **Apache License 2.0**. Consult
   <strong>G-TECH — organização e acompanhamento do suporte técnico.</strong><br>
   Projeto acadêmico desenvolvido por <a href="https://github.com/lazaro3308">lazaro3308</a>.
 </p>
+
+
+## Hospedagem e implantação
+
+A arquitetura gratuita planejada usa **Render Static Site** para o front-end, **Render Web Service** para a API e **TiDB Cloud Starter** (compatível com MySQL) para o banco. O arquivo `render.yaml` prepara os dois serviços web. Consulte [Segurança e implantação gratuita](docs/SEGURANCA-E-IMPLANTACAO.md) para configuração, variáveis, limitações e checklist. A hospedagem ainda precisa ser criada e validada; nenhuma URL pública deve ser considerada ativa antes dos testes pós-publicação.

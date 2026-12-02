@@ -1,59 +1,92 @@
-# Segurança e implantação — G-TECH
+# Segurança e implantação gratuita — G-TECH
 
-Este documento registra a revisão estática do repositório e o procedimento de preparação para produção. Uma revisão de código não substitui teste de invasão, validação do provedor ou auditoria independente.
+Este guia descreve a arquitetura planejada para uma demonstração acadêmica hospedada gratuitamente. A publicação ainda depende da criação dos serviços, configuração do banco e testes pós-publicação. Não existe URL pública confirmada.
 
-## Controles encontrados no código
+## Arquitetura
 
-- Senhas armazenadas com hash bcrypt (custo 12); cadastro exige senha de 12 a 128 caracteres.
-- Consultas MySQL parametrizadas nos fluxos revisados.
-- Sessão web em cookie HTTP-only, SameSite=Lax e Secure habilitado automaticamente em NODE_ENV=production.
-- JWT com expiração de 8 horas, issuer e audience verificados; conta e perfil são revalidados no banco a cada requisição autenticada.
-- Helmet, limite de JSON de 20 KB, rate limit global e limite específico para autenticação.
-- CORS com origem exata configurada em produção e cabeçalhos/métodos explicitamente limitados.
-- Autorização por perfil para áreas administrativa e técnica; operações de chamados verificam o perfil.
-- Testes automatizados existentes para validação, autenticação móvel e integração com MySQL.
+| Componente | Serviço | Configuração |
+|---|---|---|
+| Front-end React/Vite | Render Static Site (Free) | Diretório `client`, build `npm ci && npm run build`, saída `dist`. |
+| API Node.js/Express | Render Web Service (Free) | Diretório `server`, build `npm ci`, start `npm start`, health check `/health`. |
+| Banco relacional | TiDB Cloud Starter | Instância compatível com MySQL e TLS. |
 
-## Pontos que precisam ser resolvidos antes de produção
+O site e a API ficam em subdomínios `onrender.com`. São origens diferentes, mas do mesmo site para a política SameSite. O cookie permanece `HttpOnly`, `Secure` em produção e `SameSite=Lax`; CORS deve permitir apenas a URL HTTPS exata do front-end. Se mudar de domínio/provedor, reavaliar cookies, CORS e CSRF.
 
-1. Criar usuário MySQL exclusivo para a aplicação, sem privilégios administrativos; não usar root.
-2. Definir JWT_SECRET aleatório, privado e com pelo menos 32 caracteres. Nunca versionar .env, tokens ou senhas.
-3. Configurar NODE_ENV=production, CLIENT_ORIGIN com a URL HTTPS exata do front-end e HTTPS no domínio da API.
-4. Confirmar que o provedor protege variáveis secretas, restringe acesso ao banco e oferece backups testáveis.
-5. Cadastro técnico é público e cria conta ativa imediatamente, conforme regra funcional atual. Se a aplicação for aberta ao público, considerar convite/aprovação ou verificação adicional antes de liberar esse perfil.
-6. Tokens móveis são JWT stateless com validade de 8 horas. Desativar uma conta impede novas requisições autenticadas após a revalidação no banco, mas não existe revogação individual imediata de token; avaliar lista de revogação/rotação se isso for requisito.
-7. Configurar política de backup e retenção, monitoramento de erros, atualização de dependências e procedimento de resposta a incidentes.
-8. Executar testes manuais de autorização com contas separadas: cliente A não acessa chamados do cliente B; cliente não acessa rotas técnicas/admin; técnico não acessa rotas administrativas; conta desativada perde acesso.
+## Limitações do gratuito
+
+- Render Static Sites são gratuitos e não suspendem por inatividade.
+- Render Free Web Services podem suspender após 15 minutos sem tráfego e demorar aproximadamente um minuto para iniciar novamente.
+- O sistema de arquivos do serviço web gratuito é efêmero; não armazenar uploads nem dados persistentes no disco local.
+- TiDB Cloud Starter tem cotas gratuitas sujeitas a limites de armazenamento e consumo. Confirmar cotas, região, requisitos de rede/TLS e recursos de backup no painel antes da publicação.
+- Esta configuração é adequada para demonstração acadêmica, não oferece SLA nem disponibilidade comercial garantida.
+
+## Deploy pelo Render Blueprint
+
+O arquivo `render.yaml` na raiz prepara os dois serviços web. Após conectar o GitHub ao Render:
+
+1. Criar um Blueprint e selecionar este repositório e a branch `main` depois que este PR for revisado e integrado.
+2. Conferir `gtech-api` (Web Service) e `gtech-web` (Static Site).
+3. Preencher `CLIENT_ORIGIN` com a URL HTTPS exata gerada para `gtech-web`.
+4. Configurar `DB_HOST`, `DB_PORT`, `DB_USER` e `DB_PASSWORD` com as credenciais do TiDB.
+5. Confirmar `DB_SSL=true`, `NODE_ENV=production` e o `JWT_SECRET` gerado pelo Render.
+6. O Blueprint define `VITE_API_URL` com a URL pública da API.
+7. Validar `https://<api>/health`, login e criação de chamados.
+
+## Banco TiDB Cloud Starter
+
+1. Criar uma instância Starter no modo MySQL-compatible.
+2. Criar o banco `g_tech_suporte` e um usuário exclusivo para a aplicação.
+3. Copiar host, porta, usuário e senha para as variáveis secretas do serviço `gtech-api`.
+4. Manter `DB_SSL=true`; a API configura TLS com validação do certificado.
+5. Aplicar `server/database/schema.sql` e apenas as migrações ainda não executadas, em ordem. Não reaplicar schema em banco com dados existentes.
+6. Conceder ao usuário da aplicação apenas os privilégios necessários. Não usar root.
+7. Testar conexão e operações antes de divulgar o endereço.
 
 ## Variáveis de ambiente
 
-Copie server/.env.example para um arquivo .env apenas no ambiente de execução. Em produção, use o painel de secrets do provedor, não um arquivo commitado.
-
-| Variável | Configuração de produção |
+| Variável | Configuração |
 |---|---|
-| NODE_ENV | production |
-| PORT | Porta fornecida pelo host |
-| DB_HOST, DB_PORT, DB_NAME | Dados do banco de produção |
-| DB_USER, DB_PASSWORD | Usuário exclusivo da aplicação |
-| JWT_SECRET | Segredo aleatório privado, mínimo 32 caracteres |
-| CLIENT_ORIGIN | URL HTTPS exata do front-end |
+| `NODE_ENV` | `production` |
+| `JWT_SECRET` | Gerado pelo Render; nunca versionar |
+| `CLIENT_ORIGIN` | URL HTTPS exata do Render Static Site |
+| `DB_HOST`, `DB_PORT` | Dados do TiDB |
+| `DB_USER`, `DB_PASSWORD` | Usuário exclusivo e senha secreta |
+| `DB_NAME` | `g_tech_suporte` |
+| `DB_SSL` | `true` |
+| `VITE_API_URL` | URL HTTPS pública da API |
 
-## Preparação de implantação
+Render fornece `PORT` automaticamente. Variáveis `VITE_*` são incorporadas ao JavaScript público; nunca colocar segredos nelas.
 
-1. Criar banco MySQL de produção e importar server/database/schema.sql.
-2. Aplicar migrações em ordem, uma única vez, registrando quais já foram executadas.
-3. Criar usuário SQL de menor privilégio e configurar secrets no host da API.
-4. Publicar a API a partir de server/ com npm ci --omit=dev e comando npm start.
-5. Publicar o front-end a partir de client/: npm ci, npm run build; servir client/dist em host estático com HTTPS e fallback SPA para index.html.
-6. Definir a URL pública da API na configuração de build do cliente e confirmar o contrato de client/src/services/api.js antes de compilar.
-7. Criar o primeiro administrador usando npm run create:admin --prefix server em ambiente seguro; não criar credenciais administrativas por endpoint público.
-8. Validar /health, login/logout, cadastro, abertura e atualização de chamado, histórico, CORS, cookies HTTPS e isolamento entre contas.
-9. Fazer backup inicial e testar restauração antes de liberar o sistema.
+## Segurança e riscos conhecidos
 
-## Verificações automatizadas
+- Senhas são armazenadas com bcrypt; as rotas revisadas usam consultas parametrizadas.
+- A API usa Helmet, limite de corpo JSON, rate limiting e validação da origem.
+- JWT expira em 8 horas e o estado da conta é revalidado no banco em cada requisição autenticada.
+- Cookie de sessão `HttpOnly`, `Secure` em produção e `SameSite=Lax` para os subdomínios Render.
+- Cadastro técnico está habilitado e cria conta ativa imediatamente. Antes de divulgação pública, considerar convite ou aprovação de técnicos.
+- Tokens móveis são JWT stateless; não há revogação individual imediata.
+- Criar administrador com `npm run create:admin --prefix server` em ambiente controlado. Nunca usar endpoint público para criar credenciais administrativas.
+- Não versionar `.env`, senhas, tokens, chaves ou dados pessoais.
+- Revisão estática não equivale a pentest ou auditoria independente.
 
-- npm run build --prefix client
-- npm test --prefix server
-- npm run test:integration --prefix server (requer MySQL de teste)
-- Teste Playwright de ausência de overflow horizontal em 320, 360, 390, 430, 768, 1024 e 1440 px.
+## Checklist pós-publicação
 
-A aprovação do CI não comprova a publicação em produção nem substitui os testes manuais com usuários e dados de teste.
+- [ ] API responde em `/health`.
+- [ ] Site carrega por HTTPS e usa `VITE_API_URL` correto.
+- [ ] Login, logout e cadastro de cliente funcionam.
+- [ ] Cliente abre chamado e acompanha atualizações feitas pelo técnico.
+- [ ] Cliente A não acessa chamados do cliente B.
+- [ ] Cliente não acessa rotas técnicas/administrativas; técnico não acessa rotas administrativas.
+- [ ] Conta desativada perde acesso.
+- [ ] Cookies e CORS funcionam somente para a origem esperada.
+- [ ] Backup/restauração foram avaliados conforme os recursos do banco.
+- [ ] Responsividade e navegação foram verificadas no endereço publicado.
+
+## Testes automatizados e limites
+
+- `npm run build --prefix client`
+- `npm test --prefix server`
+- `npm run test:integration --prefix server` (requer banco de teste MySQL-compatible).
+- O Playwright atual verifica a tela de autenticação em 320, 360, 390, 430, 768, 1024 e 1440 px; não certifica todas as páginas.
+
+CI aprovado não significa que os serviços foram publicados. A hospedagem gratuita destina-se à demonstração acadêmica, sem garantia de disponibilidade comercial.
