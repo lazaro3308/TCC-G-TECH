@@ -18,7 +18,7 @@ O **G-TECH** é um projeto acadêmico de conclusão de curso (TCC) que propõe o
 
 A aplicação permite registrar solicitações, acompanhar seu andamento e atualizar os atendimentos pela área técnica. O repositório também reúne documentação de requisitos, arquitetura, modelagem de dados e planejamento de testes.
 
-> **Status:** em desenvolvimento. Este documento separa os recursos implementados daqueles que ainda estão planejados.
+> **Status:** projeto acadêmico em fase de validação e preparação para demonstração hospedada. A publicação gratuita está planejada com Cloudflare Pages, Render e TiDB Cloud; os endereços públicos só serão informados após os serviços serem criados e testados.
 
 ---
 
@@ -260,6 +260,7 @@ O repositório inclui documentos complementares:
 - [Fluxos e arquitetura](docs/FLUXOS-E-ARQUITETURA.md)
 - [Estrutura do projeto](docs/ESTRUTURA-DO-PROJETO.md)
 - [Plano de testes](docs/PLANO-DE-TESTES.md)
+- [Segurança e implantação gratuita](docs/SEGURANCA-E-IMPLANTACAO.md)
 
 ## 📌 Estado atual e próximas etapas
 
@@ -269,16 +270,9 @@ O repositório inclui documentos complementares:
 
 A atualização automática atual utiliza *polling* a cada 15 segundos enquanto a tela está aberta. Isso não equivale a notificações push, e-mail ou comunicação em tempo real por WebSocket.
 
-## 🔐 Segurança
+## 🔐 Segurança e hospedagem
 
-O projeto possui controles básicos de segurança, mas ainda requer revisão e configuração antes de qualquer implantação pública. Para um ambiente de produção, avalie e implemente, entre outros pontos:
-
-- HTTPS e cookies seguros (`COOKIE_SECURE=true`);
-- segredo JWT forte, exclusivo e protegido;
-- usuário MySQL com privilégios mínimos;
-- proteção CSRF adequada ao modelo de autenticação;
-- backups, monitoramento e registro de eventos;
-- testes de autorização e segurança.
+A arquitetura gratuita de demonstração está documentada em [Segurança e implantação](docs/SEGURANCA-E-IMPLANTACAO.md). O front-end será hospedado no Cloudflare Pages, a API no Render e o banco no TiDB Cloud Starter compatível com MySQL. O plano gratuito do Render pode suspender a API por inatividade; portanto, esta configuração é para demonstração acadêmica, não para serviço crítico ou comercial.
 
 Nunca versione arquivos `.env`, senhas, tokens ou dados pessoais. Use apenas dados fictícios em demonstrações públicas.
 
