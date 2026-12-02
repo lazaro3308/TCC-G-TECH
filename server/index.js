@@ -32,12 +32,14 @@ const db = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   charset: "utf8mb4",
+  ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined,
 });
 
 const cookie = {
   httpOnly: true,
   secure: production || process.env.COOKIE_SECURE === "true",
-  sameSite: "lax",
+  // Em produção, front-end e API ficam em domínios distintos; SameSite=None exige Secure.
+  sameSite: production ? "none" : "lax",
   path: "/",
   maxAge: 8 * 60 * 60 * 1000,
 };
