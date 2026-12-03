@@ -1,15 +1,21 @@
-require("dotenv").config();
 
-const express = require("express");
-const cors = require("cors");
-const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const cookieParser = require("cookie-parser");
-const mysql = require("mysql2/promise");
-const crypto = require("node:crypto");
-const { isValidEmail, validateTicketPayload, isAllowedClientOrigin } = require("./utils/validation");
+import "dotenv/config";
+
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import cookieParser from "cookie-parser";
+import db from "./src/config/database.js";
+import crypto from "node:crypto";
+
+import {
+  isValidEmail,
+  validateTicketPayload,
+  isAllowedClientOrigin,
+} from "./src/utils/validation.js";
 
 const app = express();
 const PORT = +(process.env.PORT || 3000);
@@ -22,16 +28,7 @@ if (!secret || secret.length < 32) {
   process.exit(1);
 }
 
-const db = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
-  port: +(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASSWORD || "",
-  database: process.env.DB_NAME || "g_tech_suporte",
-  waitForConnections: true,
-  connectionLimit: 10,
-  charset: "utf8mb4",
-});
+
 
 const cookie = {
   httpOnly: true,

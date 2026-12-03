@@ -1,4 +1,3 @@
-import React from 'react';
 import { Bell, Menu } from "lucide-react";
 import { useLocation } from "react-router-dom";
 

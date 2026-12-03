@@ -1,12 +1,13 @@
-import React from 'react';
-import { NavLink, useNavigate } from "react-router-dom";
+/* sidebar component  barra de navegação lateral*/
+
+import { NavLink, useNavigate } from "react-router-dom"; //navegaça  entre paginas utilizando o react-router-dom
 import { LayoutDashboard, Ticket, PlusCircle, UserRound, LogOut, Headset, X } from "lucide-react";
 
 const links = [
-  {to:"/painel",label:"Visão geral",icon:LayoutDashboard},
-  {to:"/chamados",label:"Meus chamados",icon:Ticket},
-  {to:"/novo-chamado",label:"Novo chamado",icon:PlusCircle},
-  {to:"/perfil",label:"Meu perfil",icon:UserRound}
+  {to:"/painel",label:"Visão geral",icon:LayoutDashboard}, // rota para o painel de  visão dos chamados 
+  {to:"/chamados",label:"Meus chamados",icon:Ticket}, //visualizaçao dos chamados do cliente
+  {to:"/novo-chamado",label:"Novo chamado",icon:PlusCircle}, // rota para abrir um novo chamado
+  {to:"/perfil",label:"Meu perfil",icon:UserRound} // visualiza o perfil do cliente
 ];
 
 export default function Sidebar({user,open,onClose,onLogout}) {

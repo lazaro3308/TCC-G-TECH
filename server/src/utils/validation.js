@@ -33,5 +33,8 @@ function isAllowedClientOrigin(requestOrigin, configuredOrigin, production = fal
     return false;
   }
 }
-
-module.exports = { isValidEmail, validateTicketPayload, isAllowedClientOrigin };
+export {
+  isValidEmail,
+  validateTicketPayload,
+  isAllowedClientOrigin
+};
