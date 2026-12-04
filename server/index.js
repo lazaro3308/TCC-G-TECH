@@ -1,5 +1,7 @@
+// Carrega as variáveis de ambiente definidas no arquivo .env para process.env
 require("dotenv").config();
 
+// Bibliotecas principais para servidor HTTP, segurança, autenticação, cookies e banco MySQL
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -9,20 +11,26 @@ const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const mysql = require("mysql2/promise");
 const crypto = require("node:crypto");
+
+// Funções auxiliares de validação de dados/origem e extração de token mobile
 const { isValidEmail, validateTicketPayload, isAllowedClientOrigin } = require("./utils/validation");
 const { getRequestToken, isMobileClient } = require("./utils/mobile-auth");
 
 const app = express();
+
+// Porta da API e segredo JWT extraídos do ambiente (com fallback seguro apenas para porta)
 const PORT = +(process.env.PORT || 3000);
 const secret = process.env.JWT_SECRET;
 const production = process.env.NODE_ENV === "production";
 const origin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 
+// Importância: impede o servidor de subir sem um segredo JWT forte, evitando tokens fáceis de forjar
 if (!secret || secret.length < 32) {
   console.error("Configure JWT_SECRET com pelo menos 32 caracteres.");
   process.exit(1);
 }
 
+// Pool de conexões MySQL: reutiliza conexões abertas em vez de abrir/fechar uma por requisição
 const db = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
   port: +(process.env.DB_PORT || 3306),
@@ -34,6 +42,7 @@ const db = mysql.createPool({
   charset: "utf8mb4",
 });
 
+// Configurações padrão do cookie HTTP-only de sessão (reduz risco de roubo via XSS)
 const cookie = {
   httpOnly: true,
   secure: production || process.env.COOKIE_SECURE === "true",
@@ -41,6 +50,8 @@ const cookie = {
   path: "/",
   maxAge: 8 * 60 * 60 * 1000,
 };
+
+// Listas permitidas de status e prioridades para validar entradas e filtros
 const statuses = [
   "Aguardando atendimento",
   "Em atendimento",
@@ -50,32 +61,46 @@ const statuses = [
 ];
 const priorities = ["Baixa", "Normal", "Alta", "Urgente"];
 
+// Oculta o cabeçalho "X-Powered-By: Express" para não expor a tecnologia do servidor
 app.disable("x-powered-by");
+
+// Helmet adiciona cabeçalhos HTTP de segurança (proteção contra clickjacking, MIME sniffing etc.)
 app.use(helmet());
+
+// CORS controla quais origens (front-end) podem acessar a API, quais métodos (incluindo DELETE) e credenciais
 app.use(cors({
   origin: (requestOrigin, callback) => {
     if (isAllowedClientOrigin(requestOrigin, origin, production)) return callback(null, true);
     return callback(null, false);
   },
   credentials: true,
-  methods: ["GET", "POST", "PATCH", "OPTIONS"],
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Client-Type"],
 }));
+
+// Limita o tamanho do JSON recebido a 20 KB para mitigar ataques de payload gigante (DoS)
 app.use(express.json({ limit: "20kb" }));
+
+// Lê cookies enviados nas requisições (necessário para acessar o cookie gtech_session)
 app.use(cookieParser());
 
+// Limite rigoroso para rotas de autenticação (8 tentativas a cada 15 min) contra força bruta
 const authLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 8,
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Limite geral da API (120 requisições por minuto por IP) para estabilidade e proteção contra abuso
 app.use(rateLimit({
   windowMs: 60 * 1000,
   limit: 120,
   standardHeaders: true,
   legacyHeaders: false,
 }));
+
+// Bloqueia requisições de escrita (POST, PATCH, PUT, DELETE) vindas de origens não permitidas
 app.use((req, res, next) => {
   if (
     ["POST", "PATCH", "PUT", "DELETE"].includes(req.method) &&
@@ -89,17 +114,20 @@ app.use((req, res, next) => {
 
 const emailOK = isValidEmail;
 
+// FUNÇÃO: issueSession
+// Gera um token JWT assinado com expiração de 8h e, para navegadores, grava em cookie HTTP-only
 function issueSession(res, user, { setCookie = true } = {}) {
   const token = jwt.sign(
     { sub: String(user.id), perfil: user.perfil },
     secret,
     { expiresIn: "8h", issuer: "gtech-api", audience: "gtech-client" },
   );
-  // Navegadores mantêm a sessão HTTP-only; apps nativos recebem o token no JSON.
   if (setCookie) res.cookie("gtech_session", token, cookie);
   return token;
 }
 
+// MIDDLEWARE: auth
+// Valida o token JWT e confere no MySQL se o usuário existe, está ativo e mantém o mesmo perfil
 async function auth(req, res, next) {
   let payload;
   const token = getRequestToken(req);
@@ -121,6 +149,7 @@ async function auth(req, res, next) {
       [Number(payload.sub)],
     );
     const current = rows[0];
+    // Revalidar no banco garante que uma conta desativada ou alterada seja bloqueada na hora
     if (!current || !current.ativo || current.perfil !== payload.perfil) {
       return res.status(401).json({ mensagem: "Conta indisponível. Faça login novamente." });
     }
@@ -132,24 +161,34 @@ async function auth(req, res, next) {
   }
 }
 
+// MIDDLEWARE: technician
+// Restringe a rota apenas a usuários com perfil "tecnico"
 const technician = (req, res, next) =>
   req.user.perfil === "tecnico"
     ? next()
     : res.status(403).json({ mensagem: "Acesso exclusivo da equipe técnica." });
 
+// MIDDLEWARE: administrator
+// Restringe a rota apenas a usuários com perfil "admin"
 const administrator = (req, res, next) =>
   req.user.perfil === "admin"
     ? next()
     : res.status(403).json({ mensagem: "Acesso exclusivo da administração." });
 
+// FUNÇÃO: ticketLookup
+// Padroniza a busca de chamados aceitando tanto ID numérico quanto código textual (ex.: GT-2026-XXXX)
 function ticketLookup(id) {
   const value = String(id || "");
   if (/^\d+$/.test(value)) return { sql: "c.id = ?", value: Number(value) };
   return { sql: "c.codigo = ?", value };
 }
 
+// ROTA: GET /health
+// Endpoint simples para monitorar se o servidor HTTP está respondendo
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
+// ROTA: POST /auth/register
+// Cadastra novo cliente com senha criptografada (bcrypt) e inicia a sessão
 app.post("/auth/register", authLimit, async (req, res) => {
   const { nome, email, senha, empresa, telefone } = req.body || {};
   if (
@@ -194,7 +233,8 @@ app.post("/auth/register", authLimit, async (req, res) => {
   }
 });
 
-
+// ROTA: POST /auth/register-technician
+// Cria conta de técnico já ativa com hash seguro de senha
 app.post("/auth/register-technician", authLimit, async (req, res) => {
   const { nome, email, senha, telefone } = req.body || {};
   if (
@@ -226,6 +266,8 @@ app.post("/auth/register-technician", authLimit, async (req, res) => {
   }
 });
 
+// ROTA: POST /auth/login
+// Autentica e-mail, senha e perfil do usuário e emite a sessão JWT
 app.post("/auth/login", authLimit, async (req, res) => {
   const { email, senha, perfil } = req.body || {};
   if (!emailOK(email) || typeof senha !== "string" || !["cliente", "tecnico", "admin"].includes(perfil)) {
@@ -261,11 +303,15 @@ app.post("/auth/login", authLimit, async (req, res) => {
   }
 });
 
+// ROTA: POST /auth/logout
+// Limpa o cookie de sessão para encerrar o acesso no navegador
 app.post("/auth/logout", (_req, res) => {
   res.clearCookie("gtech_session", { ...cookie, maxAge: undefined });
   return res.status(204).end();
 });
 
+// ROTA: GET /auth/me
+// Retorna os dados atualizados do usuário autenticado na sessão
 app.get("/auth/me", auth, async (req, res) => {
   try {
     const [rows] = await db.execute(
@@ -280,7 +326,8 @@ app.get("/auth/me", auth, async (req, res) => {
   }
 });
 
-
+// ROTA: GET /admin/solicitacoes
+// Lista solicitações de cadastro técnico filtradas por status (apenas admin)
 app.get("/admin/solicitacoes", auth, administrator, async (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status : "pendente";
   if (!["pendente", "aprovada", "recusada", "todas"].includes(status)) {
@@ -303,6 +350,8 @@ app.get("/admin/solicitacoes", auth, administrator, async (req, res) => {
   }
 });
 
+// ROTA: PATCH /admin/solicitacoes/:id
+// Aprova ou recusa uma solicitação de técnico usando transação para manter consistência
 app.patch("/admin/solicitacoes/:id", auth, administrator, async (req, res) => {
   const id = Number(req.params.id);
   const { decisao, motivo } = req.body || {};
@@ -356,6 +405,8 @@ app.patch("/admin/solicitacoes/:id", auth, administrator, async (req, res) => {
   }
 });
 
+// ROTA: GET /admin/tecnicos
+// Lista técnicos cadastrados para gerenciamento administrativo
 app.get("/admin/tecnicos", auth, administrator, async (_req, res) => {
   try {
     const [rows] = await db.execute(
@@ -368,7 +419,8 @@ app.get("/admin/tecnicos", auth, administrator, async (_req, res) => {
   }
 });
 
-
+// ROTA: PATCH /admin/tecnicos/:id
+// Ativa ou desativa o acesso de um técnico
 app.patch("/admin/tecnicos/:id", auth, administrator, async (req, res) => {
   const id = Number(req.params.id);
   const { ativo } = req.body || {};
@@ -388,6 +440,8 @@ app.patch("/admin/tecnicos/:id", auth, administrator, async (req, res) => {
   }
 });
 
+// ROTA: POST /chamados
+// Cria um chamado e registra o evento inicial no histórico dentro de uma transação atômica
 app.post("/chamados", auth, async (req, res) => {
   if (req.user.perfil !== "cliente") {
     return res.status(403).json({ mensagem: "Somente clientes podem abrir chamados." });
@@ -442,6 +496,180 @@ app.post("/chamados", auth, async (req, res) => {
   }
 });
 
+// ROTA: DELETE /chamados/:id/historico
+// Apaga os registros do histórico apenas quando o chamado estiver "Resolvido" ou "Cancelado"
+app.delete("/chamados/:id/historico", auth, technician, async (req, res) => {
+  const lookup = ticketLookup(req.params.id);
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [rows] = await connection.execute(
+      `SELECT c.id, c.codigo, c.status
+       FROM chamados c
+       WHERE ${lookup.sql}
+       LIMIT 1
+       FOR UPDATE`,
+      [lookup.value],
+    );
+
+    const ticket = rows[0];
+
+    if (!ticket) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    }
+
+    if (!["Resolvido", "Cancelado"].includes(ticket.status)) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        mensagem: "Só é possível apagar o histórico de chamados resolvidos ou cancelados.",
+      });
+    }
+
+    const [deleted] = await connection.execute(
+      "DELETE FROM historico_chamados WHERE chamado_id = ?",
+      [ticket.id],
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    return res.status(200).json({
+      mensagem: `Histórico do chamado ${ticket.status.toLowerCase()} apagado com sucesso.`,
+      chamadoId: ticket.id,
+      codigo: ticket.codigo,
+      removidos: deleted.affectedRows || 0,
+    });
+  } catch (error) {
+    if (connection && transactionStarted) {
+      await connection.rollback();
+    }
+    console.error("Apagar histórico:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível apagar o histórico." });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+});
+
+// ROTA: DELETE /chamados/:id
+// Cancela o chamado em transação, validando permissão e posse
+app.delete("/chamados/:id", auth, async (req, res) => {
+  if (
+    req.user.perfil !== "cliente" &&
+    req.user.perfil !== "admin"
+  ) {
+    return res.status(403).json({
+      mensagem: "Você não tem permissão para cancelar chamados."
+    });
+  }
+
+  const lookup = ticketLookup(req.params.id);
+
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await db.getConnection();
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const selectSql =
+      req.user.perfil === "cliente"
+        ? `SELECT c.id, c.status
+           FROM chamados c
+           WHERE ${lookup.sql}
+           AND c.cliente_id = ?
+           LIMIT 1
+           FOR UPDATE`
+        : `SELECT c.id, c.status
+           FROM chamados c
+           WHERE ${lookup.sql}
+           LIMIT 1
+           FOR UPDATE`;
+
+    const selectParams =
+      req.user.perfil === "cliente"
+        ? [lookup.value, req.user.id]
+        : [lookup.value];
+
+    const [rows] = await connection.execute(
+      selectSql,
+      selectParams
+    );
+
+    const ticket = rows[0];
+
+    if (!ticket) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(404).json({
+        mensagem: "Chamado não encontrado."
+      });
+    }
+
+    if (
+      ticket.status === "Resolvido" ||
+      ticket.status === "Cancelado"
+    ) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(409).json({
+        mensagem: "Este chamado já foi finalizado."
+      });
+    }
+
+    await connection.execute(
+      `UPDATE chamados
+       SET status = ?
+       WHERE id = ?`,
+      ["Cancelado", ticket.id]
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    return res.status(200).json({
+      mensagem: "Chamado cancelado com sucesso.",
+      id: ticket.id,
+      status: "Cancelado"
+    });
+
+  } catch (error) {
+    if (connection && transactionStarted) {
+      await connection.rollback();
+    }
+
+    console.error(
+      "Cancelamento de chamado:",
+      error.code,
+      error.sqlMessage || error.message
+    );
+
+    return res.status(500).json({
+      mensagem: "Não foi possível cancelar o chamado."
+    });
+
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+});
+
+// ROTA: GET /chamados
+// Lista chamados: técnicos veem todos com filtros; clientes veem apenas os próprios chamados
 app.get("/chamados", auth, async (req, res) => {
   try {
     if (req.user.perfil === "tecnico") {
@@ -492,6 +720,8 @@ app.get("/chamados", auth, async (req, res) => {
   }
 });
 
+// ROTA: GET /chamados/:id/historico
+// Consulta a linha do tempo de atualizações do chamado respeitando a posse do cliente
 app.get("/chamados/:id/historico", auth, async (req, res) => {
   const lookup = ticketLookup(req.params.id);
   try {
@@ -520,6 +750,8 @@ app.get("/chamados/:id/historico", auth, async (req, res) => {
   }
 });
 
+// ROTA: GET /tecnico/responsaveis
+// Lista técnicos ativos para atribuição de chamados (apenas técnico)
 app.get("/tecnico/responsaveis", auth, technician, async (_req, res) => {
   try {
     const [rows] = await db.execute(
@@ -532,6 +764,8 @@ app.get("/tecnico/responsaveis", auth, technician, async (_req, res) => {
   }
 });
 
+// ROTA: PATCH /chamados/:id
+// Atualiza status, técnico responsável ou resposta técnica e registra alterações no histórico
 app.patch("/chamados/:id", auth, technician, async (req, res) => {
   const lookup = ticketLookup(req.params.id);
   const body = req.body || {};
@@ -560,6 +794,13 @@ app.patch("/chamados/:id", auth, technician, async (req, res) => {
     if (!current) {
       await connection.rollback();
       return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    }
+
+    if (["Resolvido", "Cancelado"].includes(current.status)) {
+      await connection.rollback();
+      return res.status(409).json({
+        mensagem: "Chamados resolvidos ou cancelados não podem mais ser modificados.",
+      });
     }
 
     const currentTechnicianId = current.tecnico_id === null ? null : Number(current.tecnico_id);
@@ -620,6 +861,8 @@ app.patch("/chamados/:id", auth, technician, async (req, res) => {
   }
 });
 
+// ROTA: GET /tecnico/resumo
+// Retorna contadores agregados de chamados para o painel técnico
 app.get("/tecnico/resumo", auth, technician, async (_req, res) => {
   try {
     const [rows] = await db.execute(
@@ -632,11 +875,15 @@ app.get("/tecnico/resumo", auth, technician, async (_req, res) => {
   }
 });
 
+// MIDDLEWARE GLOBAL DE ERROS
+// Captura erros não tratados nas rotas e devolve resposta JSON padronizada sem vazar detalhes internos
 app.use((error, _req, res, _next) => {
   console.error("API:", error.message);
   return res.status(500).json({ mensagem: "Erro interno do servidor." });
 });
 
+// INICIALIZAÇÃO DO SERVIDOR
+// Testa a conexão com o MySQL antes de abrir a porta HTTP; encerra se o banco estiver indisponível
 db.getConnection()
   .then((connection) => {
     connection.release();

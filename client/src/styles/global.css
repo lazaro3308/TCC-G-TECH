@@ -280,12 +280,13 @@ a {
   margin: 0 0 5px;
   font: 700 19px Manrope, sans-serif;
   letter-spacing: -.03em;
+
 }
 
 .topbar p {
   margin: 0;
-  color: #849081;
-  font-size: 11px;
+ color: #ffffff;
+  font-size:  1rem;
 }
 
 .topbar-actions {
@@ -2160,4 +2161,138 @@ button, a, input, select, textarea { touch-action: manipulation; }
   .auth-form { width: 100%; }
   .stats-grid { gap: 7px; }
   .stat-card { padding: 11px; }
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 2.75rem; /* espaço para o texto não ficar por baixo do ícone */
+}
+
+.password-toggle {
+  position: absolute;
+  right: 0.75rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.password-toggle:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.password-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+
+/* 1. Mantém o fundo escuro/padrão do tema no estado normal e ao clicar (focus) */
+.auth-form input,
+.auth-form select {
+  background-color: rgba(255, 255, 255, 0.04); /* ou a cor escura exata do seu tema */
+  color: #f8fafc;
+}
+
+.auth-form input:focus,
+.auth-form select:focus {
+  background-color: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+/* 2. Remove o fundo branco forçado pelo autocompletar do Chrome/Edge */
+.auth-form input:-webkit-autofill,
+.auth-form input:-webkit-autofill:hover,
+.auth-form input:-webkit-autofill:focus,
+.auth-form select:-webkit-autofill {
+  -webkit-text-fill-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0 1000px #0f172a inset; /* substitua #0f172a pela cor de fundo escura do seu card/input */
+  transition: background-color 5000s ease-in-out 0s;
+}
+.tipo-acesso option {
+ background-color: #444444;
+  font-weight: bold;
+
+}
+
+.button-danger,
+.button-danger-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.button-danger-sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.button-danger {
+  padding: 0.55rem 0.95rem;
+  font-size: 0.875rem;
+}
+
+.button-danger:hover:not(:disabled),
+.button-danger-sm:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.25);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 50;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #fca5a5;
+}
+
+.warning-permanent {
+  color: #f87171;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
 }

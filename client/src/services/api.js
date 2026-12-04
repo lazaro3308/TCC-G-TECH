@@ -11,9 +11,24 @@ export async function apiRequest(path, options = {}) {
   } catch {
     throw new Error("Não foi possível conectar à API. Confira se o servidor está ativo e se VITE_API_URL aponta para a porta correta.");
   }
+
   if (response.status === 204) return null;
-  const data = await response.json().catch(() => ({ mensagem: "Resposta inválida do servidor." }));
-  if (!response.ok) throw new Error(data.mensagem || "Falha na comunicação com o servidor.");
+
+  const rawText = await response.text();
+  let data = null;
+
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(`HTTP ${response.status}: ${rawText.slice(0, 120)}`);
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error((data && data.mensagem) || `Falha na comunicação com o servidor (HTTP ${response.status}).`);
+  }
+
   return data;
 }
 
@@ -92,9 +107,15 @@ export async function getTickets(filters = {}) {
 export async function getTicketHistory(id) {
   return (await apiRequest(`/chamados/${encodeURIComponent(id)}/historico`)).historico || [];
 }
+export async function clearTicketHistory(ticketId) {
+  return apiRequest(`/chamados/${encodeURIComponent(ticketId)}/historico`, {
+    method: "DELETE",
+  });
+}
 export async function getTechnicians() {
   return (await apiRequest("/tecnico/responsaveis")).tecnicos || [];
 }
+
 export async function createTicket(data) {
   const ticket = (await apiRequest("/chamados", {
     method: "POST",
@@ -114,6 +135,13 @@ export async function createTicket(data) {
     updates: 0,
   };
 }
+
+export async function deleteTicket(ticketId) {
+  return apiRequest(`/chamados/${encodeURIComponent(ticketId)}`, {
+    method: "DELETE",
+  });
+}
+
 export function saveTickets() { /* Chamados são persistidos exclusivamente pela API/MySQL. */ }
 export function updateProfile() {
   throw new Error("Atualização de perfil será habilitada por endpoint autenticado.");
