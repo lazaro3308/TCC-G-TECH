@@ -1,21 +1,16 @@
+require("dotenv").config();
 
-import "dotenv/config";
-
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import rateLimit from "express-rate-limit";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import cookieParser from "cookie-parser";
-import db from "./src/config/database.js";
-import crypto from "node:crypto";
-
-import {
-  isValidEmail,
-  validateTicketPayload,
-  isAllowedClientOrigin,
-} from "./src/utils/validation.js";
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
+const mysql = require("mysql2/promise");
+const crypto = require("node:crypto");
+const { isValidEmail, validateTicketPayload, isAllowedClientOrigin } = require("./utils/validation");
+const { getRequestToken, isMobileClient } = require("./utils/mobile-auth");
 
 const app = express();
 const PORT = +(process.env.PORT || 3000);
@@ -28,7 +23,16 @@ if (!secret || secret.length < 32) {
   process.exit(1);
 }
 
-
+const db = mysql.createPool({
+  host: process.env.DB_HOST || "localhost",
+  port: +(process.env.DB_PORT || 3306),
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "g_tech_suporte",
+  waitForConnections: true,
+  connectionLimit: 10,
+  charset: "utf8mb4",
+});
 
 const cookie = {
   httpOnly: true,
@@ -55,7 +59,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ["GET", "POST", "PATCH", "OPTIONS"],
-  allowedHeaders: ["Content-Type"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Type"],
 }));
 app.use(express.json({ limit: "20kb" }));
 app.use(cookieParser());
@@ -85,19 +89,25 @@ app.use((req, res, next) => {
 
 const emailOK = isValidEmail;
 
-function issueSession(res, user) {
+function issueSession(res, user, { setCookie = true } = {}) {
   const token = jwt.sign(
     { sub: String(user.id), perfil: user.perfil },
     secret,
     { expiresIn: "8h", issuer: "gtech-api", audience: "gtech-client" },
   );
-  res.cookie("gtech_session", token, cookie);
+  // Navegadores mantêm a sessão HTTP-only; apps nativos recebem o token no JSON.
+  if (setCookie) res.cookie("gtech_session", token, cookie);
+  return token;
 }
 
 async function auth(req, res, next) {
   let payload;
+  const token = getRequestToken(req);
+  if (!token) {
+    return res.status(401).json({ mensagem: "Faça login novamente." });
+  }
   try {
-    payload = jwt.verify(req.cookies.gtech_session, secret, {
+    payload = jwt.verify(token, secret, {
       issuer: "gtech-api",
       audience: "gtech-client",
     });
@@ -170,8 +180,11 @@ app.post("/auth/register", authLimit, async (req, res) => {
       perfil: "cliente",
       empresa: empresa || "",
     };
-    issueSession(res, user);
-    return res.status(201).json({ usuario: user });
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
+    const response = { usuario: user };
+    if (mobileClient) response.token = token;
+    return res.status(201).json(response);
   } catch (error) {
     return res.status(error.code === "ER_DUP_ENTRY" ? 409 : 500).json({
       mensagem: error.code === "ER_DUP_ENTRY"
@@ -200,8 +213,11 @@ app.post("/auth/register-technician", authLimit, async (req, res) => {
       [nome.trim(), normalizedEmail, await bcrypt.hash(senha, 12), telefone?.trim() || null],
     );
     const user = { id: result.insertId, nome: nome.trim(), email: normalizedEmail, perfil: "tecnico", empresa: "" };
-    issueSession(res, user);
-    return res.status(201).json({ mensagem: "Cadastro técnico concluído. Sua conta já está ativa.", usuario: user });
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
+    const response = { mensagem: "Cadastro técnico concluído. Sua conta já está ativa.", usuario: user };
+    if (mobileClient) response.token = token;
+    return res.status(201).json(response);
   } catch (error) {
     console.error("Cadastro técnico:", error.code);
     return res.status(error.code === "ER_DUP_ENTRY" ? 409 : 500).json({
@@ -226,8 +242,9 @@ app.post("/auth/login", authLimit, async (req, res) => {
     if (!user || !passwordMatches || !user.ativo || user.perfil !== perfil) {
       return res.status(401).json({ mensagem: "E-mail, senha ou perfil incorretos." });
     }
-    issueSession(res, user);
-    return res.json({
+    const mobileClient = isMobileClient(req);
+    const token = issueSession(res, user, { setCookie: !mobileClient });
+    const response = {
       usuario: {
         id: user.id,
         nome: user.nome,
@@ -235,7 +252,9 @@ app.post("/auth/login", authLimit, async (req, res) => {
         perfil: user.perfil,
         empresa: user.empresa || "",
       },
-    });
+    };
+    if (mobileClient) response.token = token;
+    return res.json(response);
   } catch (error) {
     console.error("Login:", error.code);
     return res.status(500).json({ mensagem: "Falha na autenticação." });

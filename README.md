@@ -78,7 +78,7 @@ Solicitações de suporte podem ficar difíceis de acompanhar quando são regist
 ### API e proteção de acesso
 
 - Senhas armazenadas com hash bcrypt.
-- Sessão JWT em cookie HttpOnly.
+- Sessão web JWT em cookie HttpOnly e autenticação móvel com token Bearer de curta duração.
 - Verificação de perfil e autorização no back-end.
 - Consultas MySQL parametrizadas.
 - Configuração de Helmet, CORS e limitação de requisições.
@@ -235,7 +235,7 @@ O comando executa o script de build do cliente.
 | POST | `/auth/register-technician` | Criar conta técnica ativa e iniciar sessão |
 | GET | `/admin/tecnicos` | Listar equipe técnica |
 | PATCH | `/admin/tecnicos/:id` | Ativar ou desativar técnico |
-| POST | `/auth/login` | Autenticar cliente, técnico ou administrador |
+| POST | `/auth/login` | Autenticar cliente, técnico ou administrador (Bearer JSON para app móvel com `X-Client-Type: mobile`) |
 | POST | `/auth/logout` | Encerrar sessão |
 | GET | `/auth/me` | Consultar usuário autenticado |
 | POST | `/chamados` | Criar chamado como cliente |
@@ -244,6 +244,10 @@ O comando executa o script de build do cliente.
 | GET | `/tecnico/resumo` | Consultar indicadores do painel técnico |
 | GET | `/tecnico/responsaveis` | Listar técnicos ativos para atribuição |
 | GET | `/chamados/:id/historico` | Consultar histórico autorizado do chamado |
+
+## 📱 Aplicativo móvel
+
+O aplicativo Android está sendo desenvolvido separadamente com React Native e Expo, consumindo a mesma API e o mesmo banco de dados. A autenticação nativa utiliza token Bearer; a autenticação do site continua usando cookie HTTP-only. Consulte a [documentação de integração do aplicativo móvel](docs/INTEGRACAO-APLICATIVO-MOVEL.md) e o [repositório G-TECH Mobile](https://github.com/lazaro3308/G-TECH-Mobile).
 
 ## 📚 Documentação do projeto
 
@@ -261,7 +265,7 @@ O repositório inclui documentos complementares:
 
 **Implementado:** autenticação de clientes, técnicos e administradores; cadastro técnico com acesso imediato; gestão administrativa de acesso técnico; abertura e consulta de chamados; painel técnico; atribuição de responsáveis; filtros; histórico cronológico; atualização de status e resposta; confirmação de abertura e acompanhamento periódico; testes automatizados de validação e integração da API.
 
-**Planejado ou pendente de evolução:** perfil de funcionários, edição de perfil, anexos, notificações em tempo real, recuperação de senha, autenticação multifator, auditoria ampliada e aplicativo móvel.
+**Planejado ou pendente de evolução:** perfil de funcionários, edição de perfil, anexos, notificações em tempo real, recuperação de senha, autenticação multifator e auditoria ampliada. O aplicativo móvel está em desenvolvimento em repositório separado.
 
 A atualização automática atual utiliza *polling* a cada 15 segundos enquanto a tela está aberta. Isso não equivale a notificações push, e-mail ou comunicação em tempo real por WebSocket.
 
