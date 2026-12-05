@@ -562,13 +562,13 @@ app.delete("/chamados/:id/historico", auth, technician, async (req, res) => {
 
 // ROTA: DELETE /chamados/:id
 // Cancela o chamado em transação, validando permissão e posse
+ // ROTA: DELETE /chamados/:id
+ // Exclui definitivamente o chamado e seu histórico
 app.delete("/chamados/:id", auth, async (req, res) => {
-  if (
-    req.user.perfil !== "cliente" &&
-    req.user.perfil !== "admin"
-  ) {
+  // Permite exclusão somente para técnicos e administradores
+  if (!["tecnico", "admin"].includes(req.user.perfil)) {
     return res.status(403).json({
-      mensagem: "Você não tem permissão para cancelar chamados."
+      mensagem: "Você não tem permissão para excluir chamados."
     });
   }
 
@@ -583,28 +583,14 @@ app.delete("/chamados/:id", auth, async (req, res) => {
     await connection.beginTransaction();
     transactionStarted = true;
 
-    const selectSql =
-      req.user.perfil === "cliente"
-        ? `SELECT c.id, c.status
-           FROM chamados c
-           WHERE ${lookup.sql}
-           AND c.cliente_id = ?
-           LIMIT 1
-           FOR UPDATE`
-        : `SELECT c.id, c.status
-           FROM chamados c
-           WHERE ${lookup.sql}
-           LIMIT 1
-           FOR UPDATE`;
-
-    const selectParams =
-      req.user.perfil === "cliente"
-        ? [lookup.value, req.user.id]
-        : [lookup.value];
-
+    // Localiza o chamado pelo ID ou código
     const [rows] = await connection.execute(
-      selectSql,
-      selectParams
+      `SELECT c.id, c.codigo
+       FROM chamados AS c
+       WHERE ${lookup.sql}
+       LIMIT 1
+       FOR UPDATE`,
+      [lookup.value]
     );
 
     const ticket = rows[0];
@@ -618,47 +604,59 @@ app.delete("/chamados/:id", auth, async (req, res) => {
       });
     }
 
-    if (
-      ticket.status === "Resolvido" ||
-      ticket.status === "Cancelado"
-    ) {
+    // Exclui primeiro o histórico relacionado
+    await connection.execute(
+      `DELETE FROM historico_chamados
+       WHERE chamado_id = ?`,
+      [ticket.id]
+    );
+
+    // Exclui o chamado da tabela principal
+    const [result] = await connection.execute(
+      `DELETE FROM chamados
+       WHERE id = ?`,
+      [ticket.id]
+    );
+
+    if (result.affectedRows === 0) {
       await connection.rollback();
       transactionStarted = false;
 
-      return res.status(409).json({
-        mensagem: "Este chamado já foi finalizado."
+      return res.status(404).json({
+        mensagem: "Não foi possível excluir o chamado."
       });
     }
 
-    await connection.execute(
-      `UPDATE chamados
-       SET status = ?
-       WHERE id = ?`,
-      ["Cancelado", ticket.id]
-    );
-
+    // Confirma a exclusão no banco
     await connection.commit();
     transactionStarted = false;
 
     return res.status(200).json({
-      mensagem: "Chamado cancelado com sucesso.",
+      mensagem: "Chamado excluído com sucesso.",
       id: ticket.id,
-      status: "Cancelado"
+      codigo: ticket.codigo
     });
 
   } catch (error) {
     if (connection && transactionStarted) {
       await connection.rollback();
+      transactionStarted = false;
     }
 
     console.error(
-      "Cancelamento de chamado:",
+      "Exclusão de chamado:",
       error.code,
       error.sqlMessage || error.message
     );
 
+    if (error.code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(409).json({
+        mensagem: "Existem outros registros relacionados a este chamado. É necessário verificar essas relações antes da exclusão."
+      });
+    }
+
     return res.status(500).json({
-      mensagem: "Não foi possível cancelar o chamado."
+      mensagem: "Não foi possível excluir o chamado."
     });
 
   } finally {
