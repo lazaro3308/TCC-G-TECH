@@ -560,10 +560,10 @@ app.delete("/chamados/:id/historico", auth, technician, async (req, res) => {
   }
 });
 
-// ROTA: DELETE /chamados/:id
-// Cancela o chamado em transação, validando permissão e posse
+
  // ROTA: DELETE /chamados/:id
  // Exclui definitivamente o chamado e seu histórico
+ 
 app.delete("/chamados/:id", auth, async (req, res) => {
   // Permite exclusão somente para técnicos e administradores
   if (!["tecnico", "admin"].includes(req.user.perfil)) {

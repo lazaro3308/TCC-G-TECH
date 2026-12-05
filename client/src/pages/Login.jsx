@@ -176,7 +176,6 @@ export default function Login({ onLogin }) {
             >
               <option value="cliente">Sou cliente</option>
               <option value="tecnico">Sou técnico</option>
-              <option value="admin">Sou administrador</option>
             </select>
           </label>
 
