@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import Topbar from "../components/Topbar.jsx";
-import TicketChat from "../components/TicketChat.jsx";
 import TicketAttachmentList from "../components/TicketAttachmentList.jsx";
 import {
   RefreshCw, Search, ShieldCheck, Ticket, Clock3, CheckCircle2,
-  AlertCircle, LogOut, UserRound, History, ChevronDown, UserCheck, Trash2,
+  AlertCircle, LogOut, UserRound, History, ChevronDown, UserCheck, Trash2, MessageCircle,
 } from "lucide-react";
 import {
   apiRequest,
@@ -314,7 +314,6 @@ export default function TechnicianDashboard({ user, onLogout }) {
         )}
 
         <TicketAttachmentList ticketId={ticket.codigo || ticket.id} />
-        <TicketChat ticketId={ticket.codigo || ticket.id} />
 
         <div className="tech-history-control">
           <button type="button" onClick={() => toggleHistory(ticket)}>
@@ -394,9 +393,12 @@ export default function TechnicianDashboard({ user, onLogout }) {
             <h1>Gestão de chamados</h1>
             <p>Organize a fila, atribua responsáveis e acompanhe cada atendimento.</p>
           </div>
-          <button className="tech-refresh" onClick={load} disabled={busy}>
-            <RefreshCw size={16} /> Atualizar
-          </button>
+          <div className="tech-title-actions">
+            <Link className="tech-chat-entry" to="/tecnico/conversas"><MessageCircle size={16} /> Conversas da equipe</Link>
+            <button className="tech-refresh" onClick={load} disabled={busy}>
+              <RefreshCw size={16} /> Atualizar
+            </button>
+          </div>
         </div>
 
         <div className="tech-stats">
