@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Topbar from "../components/Topbar.jsx";
 import TicketChat from "../components/TicketChat.jsx";
+import TicketAttachmentList from "../components/TicketAttachmentList.jsx";
 import {
   RefreshCw, Search, ShieldCheck, Ticket, Clock3, CheckCircle2,
   AlertCircle, LogOut, UserRound, History, ChevronDown, UserCheck, Trash2,
@@ -312,6 +313,7 @@ export default function TechnicianDashboard({ user, onLogout }) {
           </div>
         )}
 
+        <TicketAttachmentList ticketId={ticket.codigo || ticket.id} />
         <TicketChat ticketId={ticket.codigo || ticket.id} />
 
         <div className="tech-history-control">
