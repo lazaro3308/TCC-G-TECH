@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Tag, Flag, MessageSquare, ShieldCheck, UserRound, RefreshCw, MessageCircle, Paperclip, FileText, Image as ImageIcon } from "lucide-react";
 import TicketStatus from "../components/TicketStatus.jsx";
 import TicketChat from "../components/TicketChat.jsx";
-import { getTicketAttachments, getTicketHistory } from "../services/api.js";
+import { getTicketHistory } from "../services/api.js";
+import TicketAttachmentList from "../components/TicketAttachmentList.jsx";
 
 export default function TicketDetails({ tickets }) {
   const { id } = useParams();
@@ -12,8 +13,6 @@ export default function TicketDetails({ tickets }) {
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
   const [loadingHistory, setLoadingHistory] = useState(true);
-  const [attachments, setAttachments] = useState([]);
-  const [attachmentError, setAttachmentError] = useState("");
 
   const loadHistory = useCallback(async () => {
     if (!id) return;
@@ -33,13 +32,6 @@ export default function TicketDetails({ tickets }) {
     const timer = window.setInterval(loadHistory, 15000);
     return () => window.clearInterval(timer);
   }, [loadHistory]);
-
-  useEffect(() => {
-    let active = true;
-    getTicketAttachments(id).then(rows => { if (active) setAttachments(rows); })
-      .catch(error => { if (active) setAttachmentError(error.message || "Não foi possível carregar os anexos."); });
-    return () => { active = false; };
-  }, [id]);
 
   useEffect(() => {
     if (window.location.hash === "#conversa") {
@@ -71,16 +63,7 @@ export default function TicketDetails({ tickets }) {
         <div className="detail-description"><h3>Descrição</h3><p>{ticket.description}</p></div>
         {ticket.resposta_tecnica && <div className="detail-description"><h3>Resposta da equipe técnica</h3><p>{ticket.resposta_tecnica}</p></div>}
 
-        <section className="ticket-attachment-view">
-          <div className="ticket-attachment-view-heading"><h3><Paperclip size={17} /> Arquivos enviados na abertura</h3><span>{attachments.length} arquivo(s)</span></div>
-          {attachmentError && <p className="form-error">{attachmentError}</p>}
-          {attachments.length ? <div className="ticket-attachment-grid">{attachments.map(file => (
-            <a className="ticket-attachment-card" href={file.dados} target="_blank" rel="noreferrer" key={file.id}>
-              {file.tipo === "application/pdf" ? <FileText size={24} /> : <ImageIcon size={24} />}
-              <span><strong>{file.nome}</strong><small>{(file.tamanho / 1024).toFixed(0)} KB · Abrir arquivo</small></span>
-            </a>
-          ))}</div> : !attachmentError && <p className="attachment-guidance">Nenhum arquivo foi anexado a este chamado.</p>}
-        </section>
+        <TicketAttachmentList ticketId={id} />
 
         <div className="timeline">
           <div className="ticket-history-heading"><h3><MessageSquare size={18} /> Histórico do atendimento</h3><button type="button" onClick={loadHistory} disabled={loadingHistory} aria-label="Atualizar histórico"><RefreshCw size={15} /> Atualizar</button></div>
