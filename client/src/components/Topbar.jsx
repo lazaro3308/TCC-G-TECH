@@ -6,11 +6,12 @@ const titles = {
   "/painel":["Visão geral","Acompanhe suas solicitações e o andamento dos atendimentos."],
   "/chamados":["Meus chamados","Consulte o histórico e acompanhe cada solicitação."],
   "/novo-chamado":["Abrir chamado","Conte para nossa equipe como podemos ajudar."],
-  "/perfil":["Meu perfil","Gerencie as informações da sua conta."]
+  "/perfil":["Meu perfil","Gerencie as informações da sua conta."],
+  "/tecnico":["Painel técnico","Acompanhe e gerencie os chamados de suporte."]
 };
 
-function readSeen() {
-  try { return JSON.parse(localStorage.getItem("gtech_notifications_seen") || "[]"); }
+function readSeen(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "[]"); }
   catch { return []; }
 }
 
@@ -19,7 +20,8 @@ export default function Topbar({ user, onMenu, tickets = [] }) {
   const navigate = useNavigate();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [seen, setSeen] = useState(readSeen);
+  const storageKey = `gtech_notifications_seen_${user?.id || "guest"}`;
+  const [seen, setSeen] = useState(() => readSeen(storageKey));
   const [showAll, setShowAll] = useState(false);
   const [title, subtitle] = titles[location.pathname] || titles["/painel"];
 
@@ -47,7 +49,7 @@ export default function Topbar({ user, onMenu, tickets = [] }) {
   function markAllRead() {
     const next = [...new Set([...seen, ...notifications.map(item => item.id)])];
     setSeen(next);
-    localStorage.setItem("gtech_notifications_seen", JSON.stringify(next));
+    localStorage.setItem(storageKey, JSON.stringify(next));
   }
 
   const avatar = user?.avatar_url;
@@ -65,7 +67,7 @@ export default function Topbar({ user, onMenu, tickets = [] }) {
         </button>
         {notificationsOpen && <section className="topbar-popover notification-popover" aria-label="Notificações">
           <div className="popover-heading"><div><strong>Notificações</strong><small>{unread.length} não lida(s)</small></div><button type="button" onClick={markAllRead} disabled={!unread.length}><CheckCheck size={15}/> Marcar lidas</button></div>
-          {visible.length ? <div className="notification-list">{visible.map(item => <button type="button" className={`notification-item ${seen.includes(item.id) ? "is-read" : "is-unread"}`} key={item.id} onClick={() => { markAllRead(); setNotificationsOpen(false); navigate("/chamados"); }}>
+          {visible.length ? <div className="notification-list">{visible.map(item => <button type="button" className={`notification-item ${seen.includes(item.id) ? "is-read" : "is-unread"}`} key={item.id} onClick={() => { markAllRead(); setNotificationsOpen(false); navigate(user?.perfil === "tecnico" ? "/tecnico" : "/chamados"); }}>
             <span className="notification-dot"/><span><strong>{item.title}</strong><small>{item.code} · {item.status}</small><small>{item.date ? new Date(item.date).toLocaleString("pt-BR") : "Atualização recente"}</small></span><ChevronRight size={15}/>
           </button>)}</div> : <p className="popover-empty">Nenhuma notificação por enquanto.</p>}
           {notifications.length > 6 && <button className="popover-show-more" type="button" onClick={() => setShowAll(v => !v)}>{showAll ? "Mostrar menos" : "Ver todas"}</button>}
