@@ -30,7 +30,7 @@ function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onS
     <div className="app-layout">
       <Sidebar user={user} open={menu} onClose={() => setMenu(false)} onLogout={onLogout} />
       <main className="main-area">
-        <Topbar user={user} onMenu={() => setMenu(true)} />
+        <Topbar user={user} tickets={tickets} onMenu={() => setMenu(true)} />
         <div className="page-content">
           <Routes>
             <Route path="/painel" element={<Dashboard tickets={tickets} user={user} />} />
