@@ -170,3 +170,18 @@ export async function sendTicketMessage(id, data) {
 export async function getTicketAttachments(id) {
   return (await apiRequest(`/chamados/${encodeURIComponent(id)}/anexos`)).anexos || [];
 }
+
+
+// Conversa independente entre cada cliente e a equipe técnica.
+export async function getTeamConversations() {
+  return (await apiRequest("/conversas")).conversas || [];
+}
+export async function getTeamMessages(clientId) {
+  return (await apiRequest(`/conversas/${encodeURIComponent(clientId)}/mensagens`)).mensagens || [];
+}
+export async function sendTeamMessage(clientId, data) {
+  return (await apiRequest(`/conversas/${encodeURIComponent(clientId)}/mensagens`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })).mensagem;
+}
