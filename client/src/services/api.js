@@ -143,8 +143,11 @@ export async function deleteTicket(ticketId) {
 }
 
 export function saveTickets() { /* Chamados são persistidos exclusivamente pela API/MySQL. */ }
-export function updateProfile() {
-  throw new Error("Atualização de perfil será habilitada por endpoint autenticado.");
+export async function updateProfile(data) {
+  const result = await apiRequest("/auth/profile", { method: "PATCH", body: JSON.stringify(data) });
+  const user = { ...result.usuario, name: result.usuario.nome };
+  saveSession(user);
+  return user;
 }
 
 export async function setTechnicianActive(id, ativo) {

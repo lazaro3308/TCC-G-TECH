@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Topbar from "../components/Topbar.jsx";
 import {
   RefreshCw, Search, ShieldCheck, Ticket, Clock3, CheckCircle2,
   AlertCircle, LogOut, UserRound, History, ChevronDown, UserCheck, Trash2,
@@ -379,6 +380,7 @@ export default function TechnicianDashboard({ user, onLogout }) {
           <button onClick={onLogout} title="Sair" aria-label="Sair"><LogOut size={17} /></button>
         </div>
       </header>
+      <Topbar user={user} tickets={tickets} />
 
       <section className="tech-content">
         <div className="tech-title">

@@ -53,6 +53,7 @@ async function main() {
       ["Técnico Migrado", "tecnico.migrado@gtech.test", pendingHash, null],
     );
     await connection.query(readFileSync(join(root, "database", "migrations", "004_ativar_solicitacoes_tecnicos.sql"), "utf8"));
+    await connection.query(readFileSync(join(root, "migrations", "004_perfil_avatar.sql"), "utf8"));
     const [migrated] = await connection.execute(
       "SELECT perfil,ativo FROM usuarios WHERE email=? LIMIT 1",
       ["tecnico.migrado@gtech.test"],

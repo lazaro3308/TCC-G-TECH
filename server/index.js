@@ -79,7 +79,7 @@ app.use(cors({
 }));
 
 // Limita o tamanho do JSON recebido a 20 KB para mitigar ataques de payload gigante (DoS)
-app.use(express.json({ limit: "20kb" }));
+app.use(express.json({ limit: "2mb" }));
 
 // Lê cookies enviados nas requisições (necessário para acessar o cookie gtech_session)
 app.use(cookieParser());
@@ -276,7 +276,7 @@ app.post("/auth/login", authLimit, async (req, res) => {
 
   try {
     const [rows] = await db.execute(
-      "SELECT id,nome,email,senha_hash,perfil,empresa,ativo FROM usuarios WHERE email=? LIMIT 1",
+      "SELECT id,nome,email,senha_hash,perfil,empresa,telefone,avatar_url,ativo FROM usuarios WHERE email=? LIMIT 1",
       [email.trim().toLowerCase()],
     );
     const user = rows[0];
@@ -293,6 +293,8 @@ app.post("/auth/login", authLimit, async (req, res) => {
         email: user.email,
         perfil: user.perfil,
         empresa: user.empresa || "",
+        telefone: user.telefone || "",
+        avatar_url: user.avatar_url || null,
       },
     };
     if (mobileClient) response.token = token;
@@ -315,7 +317,7 @@ app.post("/auth/logout", (_req, res) => {
 app.get("/auth/me", auth, async (req, res) => {
   try {
     const [rows] = await db.execute(
-      "SELECT id,nome,email,perfil,empresa FROM usuarios WHERE id=? AND ativo=1",
+      "SELECT id,nome,email,perfil,empresa,telefone,avatar_url FROM usuarios WHERE id=? AND ativo=1",
       [req.user.id],
     );
     if (!rows[0]) return res.status(401).json({ mensagem: "Conta indisponível." });
@@ -323,6 +325,37 @@ app.get("/auth/me", auth, async (req, res) => {
   } catch (error) {
     console.error("Sessão:", error.code);
     return res.status(500).json({ mensagem: "Falha ao consultar a sessão." });
+  }
+});
+
+// ROTA: PATCH /auth/profile
+// Atualiza somente os dados editáveis da própria conta autenticada.
+app.patch("/auth/profile", auth, async (req, res) => {
+  const { nome, telefone, empresa, avatar_url: avatar } = req.body || {};
+  if (typeof nome !== "string" || nome.trim().length < 2 || nome.trim().length > 120 ||
+      (telefone != null && (typeof telefone !== "string" || telefone.length > 30)) ||
+      (empresa != null && (typeof empresa !== "string" || empresa.length > 160))) {
+    return res.status(400).json({ mensagem: "Confira nome, telefone e empresa." });
+  }
+  if (avatar != null && (typeof avatar !== "string" ||
+      avatar.length > 1400000 ||
+      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(avatar))) {
+    return res.status(400).json({ mensagem: "A foto deve ser JPG, PNG ou WEBP e ter no máximo 1 MB." });
+  }
+  try {
+    await db.execute(
+      "UPDATE usuarios SET nome=?,telefone=?,empresa=CASE WHEN perfil='cliente' THEN ? ELSE empresa END,avatar_url=? WHERE id=? AND ativo=1",
+      [nome.trim(), telefone?.trim() || null, empresa?.trim() || null, avatar || null, req.user.id],
+    );
+    const [rows] = await db.execute(
+      "SELECT id,nome,email,perfil,empresa,telefone,avatar_url FROM usuarios WHERE id=? AND ativo=1",
+      [req.user.id],
+    );
+    if (!rows[0]) return res.status(404).json({ mensagem: "Conta não encontrada." });
+    return res.json({ usuario: rows[0] });
+  } catch (error) {
+    console.error("Atualização de perfil:", error.code);
+    return res.status(500).json({ mensagem: "Não foi possível atualizar o perfil. Verifique se a migração do banco foi aplicada." });
   }
 });
 

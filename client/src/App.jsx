@@ -21,6 +21,7 @@ import {
   logout as endSession,
   restoreSession,
   saveSession,
+  updateProfile,
 } from "./services/api.js";
 
 function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onSave }) {
@@ -30,7 +31,7 @@ function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onS
     <div className="app-layout">
       <Sidebar user={user} open={menu} onClose={() => setMenu(false)} onLogout={onLogout} />
       <main className="main-area">
-        <Topbar user={user} onMenu={() => setMenu(true)} />
+        <Topbar user={user} tickets={tickets} onMenu={() => setMenu(true)} />
         <div className="page-content">
           <Routes>
             <Route path="/painel" element={<Dashboard tickets={tickets} user={user} />} />
@@ -118,8 +119,10 @@ function Content() {
     setTickets((prev) => prev.filter((item) => item.id !== ticketId));
   }
 
-  function onSave() {
-    return;
+  async function onSave(data) {
+    const updated = await updateProfile(data);
+    setUser(updated);
+    return updated;
   }
 
   if (!ready) return <div className="auth-form-area">Carregando sessão segura...</div>;
@@ -133,6 +136,7 @@ function Content() {
   if (user.perfil === "admin") {
     return (
       <Routes>
+        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
         <Route path="/admin" element={<AdminDashboard user={user} onLogout={onLogout} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
@@ -141,6 +145,7 @@ function Content() {
   if (user.perfil === "tecnico") {
     return (
       <Routes>
+        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
         <Route path="/tecnico" element={<TechnicianDashboard user={user} onLogout={onLogout} />} />
         <Route path="*" element={<Navigate to="/tecnico" replace />} />
       </Routes>
