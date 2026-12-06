@@ -293,6 +293,8 @@ app.post("/auth/login", authLimit, async (req, res) => {
         email: user.email,
         perfil: user.perfil,
         empresa: user.empresa || "",
+        telefone: user.telefone || "",
+        avatar_url: user.avatar_url || null,
       },
     };
     if (mobileClient) response.token = token;
