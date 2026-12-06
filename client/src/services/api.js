@@ -124,6 +124,7 @@ export async function createTicket(data) {
       categoria: data.category,
       prioridade: data.priority,
       descricao: data.description,
+      anexos: data.anexos || [],
     }),
   })).chamado;
   return {
@@ -164,4 +165,8 @@ export async function sendTicketMessage(id, data) {
     method: "POST",
     body: JSON.stringify(data),
   })).mensagem;
+}
+
+export async function getTicketAttachments(id) {
+  return (await apiRequest(`/chamados/${encodeURIComponent(id)}/anexos`)).anexos || [];
 }
