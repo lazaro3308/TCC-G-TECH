@@ -2368,3 +2368,48 @@ button, a, input, select, textarea { touch-action: manipulation; }
   .ticket-chat-form .button-primary { flex:1; }
   .chat-message { max-width:95%; }
 }
+
+
+/* ACESSO RAPIDO AO CHAT E ANEXOS DA ABERTURA */
+.ticket-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.ticket-chat-link{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid #345b30;border-radius:7px;background:#172719;color:#a5ff91;font-size:10px;font-weight:800;transition:.2s}
+.ticket-chat-link:hover{border-color:#39ff14;background:#203a20;box-shadow:0 0 16px #39ff141c}
+.detail-top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.detail-top-actions .button-primary{white-space:nowrap}
+.ticket-attachments{display:grid;gap:12px;padding:16px;border:1px solid #2c3b2c;border-radius:10px;background:linear-gradient(145deg,#131b13,#0e130e)}
+.ticket-attachments-heading{display:flex;align-items:center;gap:11px}
+.attachment-heading-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid #34542f;border-radius:9px;background:#1a2a19;color:#a5ff91}
+.ticket-attachments-heading>div:nth-child(2){display:grid;gap:4px;flex:1}
+.ticket-attachments-heading strong{color:#e2ebdf;font-size:11px}
+.ticket-attachments-heading span:not(.attachment-count){color:#82907f;font-size:9px}
+.attachment-count{color:#a5ff91;font-size:10px;font-weight:800}
+.visually-hidden-file{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.attachment-picker{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:max-content;min-height:39px;padding:0 13px;border:1px solid #426d3c;border-radius:7px;background:#18271a;color:#b4ffa7;font-size:10px;font-weight:800;cursor:pointer}
+.attachment-picker:hover:not(:disabled){background:#223b22;border-color:#5fae50}
+.attachment-picker:disabled{opacity:.5;cursor:not-allowed}
+.attachment-guidance{margin:0;color:#7f8d7c;font-size:9px;line-height:1.6}
+.attachment-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.attachment-list li{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #283528;border-radius:7px;background:#101710;color:#a5ff91}
+.attachment-list li>span{display:grid;gap:3px;flex:1;min-width:0}
+.attachment-list li strong{overflow:hidden;color:#e0e9dc;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.attachment-list li small{color:#7f8d7c;font-size:9px}
+.attachment-list li button{display:grid;place-items:center;width:29px;height:29px;border:1px solid #543532;border-radius:6px;background:#241716;color:#ffb5aa;cursor:pointer}
+.ticket-attachment-view{display:grid;gap:12px;padding:18px 0;border-bottom:1px solid #263026}
+.ticket-attachment-view-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ticket-attachment-view-heading h3{display:flex;align-items:center;gap:8px;margin:0;color:#e2ebdf;font:700 12px Manrope}
+.ticket-attachment-view-heading h3 svg{color:#a5ff91}
+.ticket-attachment-view-heading>span{color:#839080;font-size:9px}
+.ticket-attachment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px}
+.ticket-attachment-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px;border:1px solid #2c3b2c;border-radius:8px;background:#121912;color:#a5ff91;transition:.2s}
+.ticket-attachment-card:hover{border-color:#4e8047;background:#182419}
+.ticket-attachment-card>span{display:grid;gap:4px;min-width:0}
+.ticket-attachment-card strong{overflow-wrap:anywhere;color:#e1e9de;font-size:10px}
+.ticket-attachment-card small{color:#839080;font-size:9px}
+.ticket-chat-anchor{scroll-margin-top:105px}
+@media(max-width:650px){
+  .ticket-row-actions{gap:6px}
+  .ticket-chat-link{padding:7px 8px;font-size:9px}
+  .detail-top-actions{justify-content:flex-start}
+  .ticket-attachments{padding:12px}
+  .ticket-attachment-grid{grid-template-columns:1fr}
+}

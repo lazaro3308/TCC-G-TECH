@@ -79,7 +79,7 @@ app.use(cors({
 }));
 
 // Limita o tamanho do JSON recebido a 20 KB para mitigar ataques de payload gigante (DoS)
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "10mb" }));
 
 // Lê cookies enviados nas requisições (necessário para acessar o cookie gtech_session)
 app.use(cookieParser());
@@ -484,6 +484,23 @@ app.post("/chamados", auth, async (req, res) => {
   const ticketValidationError = validateTicketPayload(req.body);
   if (ticketValidationError) return res.status(400).json({ mensagem: ticketValidationError });
   const { titulo, categoria, prioridade, descricao } = req.body;
+  const attachments = req.body.anexos === undefined ? [] : req.body.anexos;
+  if (!Array.isArray(attachments) || attachments.length > 3) return res.status(400).json({ mensagem: "Anexe no máximo 3 arquivos por chamado." });
+  const allowedAttachmentTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+  const parsedAttachments = [];
+  for (const file of attachments) {
+    if (!file || typeof file.nome !== "string" || file.nome.trim().length < 1 || file.nome.length > 180 || !allowedAttachmentTypes.includes(file.tipo) || typeof file.dados !== "string") return res.status(400).json({ mensagem: "Um dos anexos possui dados ou formato inválido." });
+    const match = file.dados.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!match || match[1] !== file.tipo) return res.status(400).json({ mensagem: "Conteúdo de anexo inválido." });
+    const buffer = Buffer.from(match[2], "base64");
+    if (!buffer.length || buffer.length > 2 * 1024 * 1024 || buffer.toString("base64") !== match[2]) return res.status(400).json({ mensagem: "Cada anexo deve ter no máximo 2 MB." });
+    const validSignature = file.tipo === "image/jpeg" ? buffer.subarray(0,3).equals(Buffer.from([0xff,0xd8,0xff]))
+      : file.tipo === "image/png" ? buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+      : file.tipo === "image/webp" ? buffer.subarray(0,4).toString() === "RIFF" && buffer.subarray(8,12).toString() === "WEBP"
+      : buffer.subarray(0,5).toString() === "%PDF-";
+    if (!validSignature) return res.status(400).json({ mensagem: "O conteúdo de um arquivo não corresponde ao formato informado." });
+    parsedAttachments.push({ nome: file.nome.trim(), tipo: file.tipo, tamanho: buffer.length, dados: buffer });
+  }
 
   const codigo = "GT-" + new Date().getFullYear() + "-" +
     crypto.randomBytes(4).toString("hex").toUpperCase();
@@ -501,6 +518,10 @@ app.post("/chamados", auth, async (req, res) => {
       "INSERT INTO historico_chamados(chamado_id,autor_id,mensagem) VALUES(?,?,?)",
       [result.insertId, req.user.id, "Chamado aberto pelo cliente."],
     );
+    for (const file of parsedAttachments) {
+      await connection.execute("INSERT INTO anexos_chamados(chamado_id,autor_id,nome,tipo,tamanho,dados) VALUES(?,?,?,?,?,?)",
+        [result.insertId, req.user.id, file.nome, file.tipo, file.tamanho, file.dados]);
+    }
     await connection.commit();
     transactionStarted = false;
     return res.status(201).json({
@@ -714,6 +735,18 @@ async function findChatTicket(id, user) {
   if (user.perfil !== "cliente" && user.perfil !== "tecnico") return null;
   return ticket;
 }
+
+app.get("/chamados/:id/anexos", auth, async (req, res) => {
+  try {
+    const ticket = await findChatTicket(req.params.id, req.user);
+    if (!ticket) return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    const [rows] = await db.execute("SELECT id,nome,tipo,tamanho,dados,criado_em FROM anexos_chamados WHERE chamado_id=? ORDER BY id ASC", [ticket.id]);
+    return res.json({ anexos: rows.map(file => ({ id:file.id, nome:file.nome, tipo:file.tipo, tamanho:Number(file.tamanho), dados:`data:${file.tipo};base64,${Buffer.from(file.dados).toString("base64")}`, criado_em:file.criado_em })) });
+  } catch (error) {
+    console.error("Anexos - listar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível carregar os anexos." });
+  }
+});
 
 app.get("/chamados/:id/mensagens", auth, async (req, res) => {
   try {
@@ -1000,6 +1033,24 @@ async function ensureChatSchema(connection) {
   `);
 }
 
+async function ensureTicketAttachmentsSchema(connection) {
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS anexos_chamados (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      chamado_id BIGINT UNSIGNED NOT NULL,
+      autor_id BIGINT UNSIGNED NOT NULL,
+      nome VARCHAR(180) NOT NULL,
+      tipo VARCHAR(80) NOT NULL,
+      tamanho INT UNSIGNED NOT NULL,
+      dados MEDIUMBLOB NOT NULL,
+      criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_anexos_chamado FOREIGN KEY (chamado_id) REFERENCES chamados(id) ON DELETE CASCADE,
+      CONSTRAINT fk_anexos_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id),
+      INDEX idx_anexos_chamado (chamado_id, id)
+    ) ENGINE=InnoDB
+  `);
+}
+
 async function ensureProfileSchema(connection) {
   const [columns] = await connection.execute(
     "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'avatar_url'",
@@ -1019,6 +1070,7 @@ db.getConnection()
     try {
       await ensureProfileSchema(connection);
       await ensureChatSchema(connection);
+      await ensureTicketAttachmentsSchema(connection);
     } finally {
       connection.release();
     }
