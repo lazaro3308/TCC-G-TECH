@@ -136,7 +136,8 @@ function Content() {
   if (user.perfil === "admin") {
     return (
       <Routes>
-        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />\n        <Route path="/admin" element={<AdminDashboard user={user} onLogout={onLogout} />} />
+        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
+        <Route path="/admin" element={<AdminDashboard user={user} onLogout={onLogout} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     );
@@ -144,7 +145,8 @@ function Content() {
   if (user.perfil === "tecnico") {
     return (
       <Routes>
-        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />\n        <Route path="/tecnico" element={<TechnicianDashboard user={user} onLogout={onLogout} />} />
+        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
+        <Route path="/tecnico" element={<TechnicianDashboard user={user} onLogout={onLogout} />} />
         <Route path="*" element={<Navigate to="/tecnico" replace />} />
       </Routes>
     );
