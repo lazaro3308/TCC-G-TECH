@@ -78,7 +78,7 @@ app.use(cors({
   allowedHeaders: ["Content-Type", "Authorization", "X-Client-Type"],
 }));
 
-// Limita o tamanho do JSON recebido a 20 KB para mitigar ataques de payload gigante (DoS)
+// Permite o envio de até 3 anexos de 2 MB em Base64, mantendo um limite total de payload para reduzir abuso de memória.
 app.use(express.json({ limit: "10mb" }));
 
 // Lê cookies enviados nas requisições (necessário para acessar o cookie gtech_session)
