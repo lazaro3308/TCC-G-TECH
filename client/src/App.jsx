@@ -21,6 +21,7 @@ import {
   logout as endSession,
   restoreSession,
   saveSession,
+  updateProfile,
 } from "./services/api.js";
 
 function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onSave }) {
@@ -118,8 +119,10 @@ function Content() {
     setTickets((prev) => prev.filter((item) => item.id !== ticketId));
   }
 
-  function onSave() {
-    return;
+  async function onSave(data) {
+    const updated = await updateProfile(data);
+    setUser(updated);
+    return updated;
   }
 
   if (!ready) return <div className="auth-form-area">Carregando sessão segura...</div>;
