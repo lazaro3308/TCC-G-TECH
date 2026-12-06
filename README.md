@@ -55,7 +55,7 @@ Solicitações de suporte podem ficar difíceis de acompanhar quando são regist
 - Abertura de chamados com título, categoria, prioridade e descrição.
 - Confirmação de abertura com protocolo.
 - Consulta dos próprios chamados e visualização dos detalhes.
-- Atalho **Conversar** na lista de chamados, levando diretamente ao bate-papo daquele atendimento.
+- Área **Conversar com a equipe** independente dos chamados, com histórico por cliente e acesso compartilhado entre técnicos ativos.
 - Envio de até 3 anexos na abertura do chamado: imagens JPG, PNG, WEBP e documentos PDF, com limite de 2 MB por arquivo.
 - Visualização dos anexos enviados tanto pelo cliente quanto pela equipe técnica.
 - Acompanhamento do status e da resposta técnica.
@@ -76,7 +76,7 @@ Solicitações de suporte podem ficar difíceis de acompanhar quando são regist
 - Atribuição e remoção de técnico responsável, com validação no servidor.
 - Atualização do status e registro de resposta técnica.
 - Histórico cronológico de abertura, atribuições, alterações e respostas.
-- Bate-papo por chamado entre cliente e equipe técnica, com envio de imagens.
+- Caixa de entrada compartilhada da equipe técnica: qualquer técnico ativo pode visualizar e responder às conversas iniciadas pelos clientes, com envio de imagens.
 - Exibição de indicadores resumidos de atendimento.
 
 ### API e proteção de acesso
@@ -161,7 +161,7 @@ cd TCC-G-TECH
 1. Inicie o serviço MySQL (por exemplo, pelo XAMPP).
 2. Abra o phpMyAdmin ou outro cliente MySQL.
 3. Importe e execute `server/database/schema.sql`.
-4. O script prepara o banco `g_tech_suporte` e as tabelas utilizadas pela aplicação, incluindo `mensagens_chamados` e `anexos_chamados`.
+4. O script prepara o banco `g_tech_suporte` e as tabelas utilizadas pela aplicação, incluindo `mensagens_equipe` e `anexos_chamados`.
 5. **Banco já existente:** faça um backup antes de qualquer alteração. Execute, nesta ordem, `server/database/migrations/001_indice_fila_tecnica.sql`, `002_historico_mensagem_texto.sql` e `003_aprovacao_tecnicos.sql`. A migração 003 habilita o perfil administrativo e cria uma tabela histórica de solicitações; ela pode permanecer no banco, mas não participa do cadastro técnico atual. Execute somente migrações ainda não aplicadas. Se já existirem solicitações técnicas pendentes que devam virar contas ativas, execute também `004_ativar_solicitacoes_tecnicos.sql` após a 003. Essa migração preserva o histórico e não altera contas já existentes. Não é necessário recriar o banco nem apagar registros.
 
 ### 3. Configurar a API
@@ -230,7 +230,12 @@ npm run build
 
 O comando executa o script de build do cliente.
 
-## 📎 Anexos e conversa dos chamados\n\nNa abertura, o cliente pode anexar até 3 arquivos (JPG, PNG, WEBP ou PDF), com até 2 MB por arquivo. O servidor valida o tipo declarado e a assinatura do conteúdo antes de armazenar os dados no MySQL. Os anexos são exibidos no detalhe do chamado para o cliente e para a equipe técnica. O bate-papo é acessado pelo atalho **Conversar** na lista de chamados ou pelo botão **Conversar com técnico** no detalhe.\n\n## 🔌 Principais rotas da API
+## 📎 Anexos dos chamados e conversa com a equipe
+
+Na abertura, o cliente pode anexar até 3 arquivos (JPG, PNG, WEBP ou PDF), com até 2 MB por arquivo. O servidor valida o tipo declarado e a assinatura do conteúdo antes de armazenar os dados no MySQL. Os anexos ficam disponíveis no detalhe do chamado para o cliente e para a equipe técnica.
+
+A conversa com a equipe fica em uma área própria, fora dos chamados. O cliente inicia o contato e qualquer técnico ativo pode responder pela caixa de entrada compartilhada.
+
 
 | Método | Rota | Finalidade |
 |---|---|---|
@@ -248,6 +253,9 @@ O comando executa o script de build do cliente.
 | GET | `/tecnico/resumo` | Consultar indicadores do painel técnico |
 | GET | `/tecnico/responsaveis` | Listar técnicos ativos para atribuição |
 | GET | `/chamados/:id/historico` | Consultar histórico autorizado do chamado |
+| GET | `/conversas` | Listar conversas disponíveis para a equipe técnica |
+| GET | `/conversas/:clienteId/mensagens` | Consultar mensagens da conversa do cliente |
+| POST | `/conversas/:clienteId/mensagens` | Enviar mensagem ou imagem na conversa com a equipe |
 
 ## 📱 Aplicativo móvel
 
@@ -269,7 +277,7 @@ O repositório inclui documentos complementares:
 
 **Implementado:** autenticação de clientes, técnicos e administradores; cadastro técnico com acesso imediato; gestão administrativa de acesso técnico; abertura e consulta de chamados; painel técnico; atribuição de responsáveis; filtros; histórico cronológico; atualização de status e resposta; confirmação de abertura e acompanhamento periódico; testes automatizados de validação e integração da API.
 
-**Planejado ou pendente de evolução:** perfil de funcionários, edição de perfil, anexos, notificações em tempo real, recuperação de senha, autenticação multifator e auditoria ampliada. O aplicativo móvel está em desenvolvimento em repositório separado.
+**Planejado ou pendente de evolução:** notificações em tempo real, recuperação de senha, autenticação multifator e auditoria ampliada. O aplicativo móvel está em desenvolvimento em repositório separado.
 
 A atualização automática atual utiliza *polling* a cada 15 segundos enquanto a tela está aberta. Isso não equivale a notificações push, e-mail ou comunicação em tempo real por WebSocket.
 

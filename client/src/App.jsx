@@ -13,6 +13,7 @@ import Profile from "./pages/Profile.jsx";
 import TechnicianDashboard from "./pages/TechnicianDashboard.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 import TicketSuccess from "./pages/TicketSuccess.jsx";
+import TeamConversations from "./pages/TeamConversations.jsx";
 import {
   clearSession,
   createTicket,
@@ -43,6 +44,7 @@ function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onS
             <Route path="/chamados/:id" element={<TicketDetails tickets={tickets} />} />
             <Route path="/novo-chamado" element={<NewTicket onCreate={onCreate} />} />
             <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
+            <Route path="/conversas" element={<TeamConversations user={user} />} />
             <Route path="*" element={<Navigate to="/painel" replace />} />
           </Routes>
         </div>
@@ -147,6 +149,7 @@ function Content() {
       <Routes>
         <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
         <Route path="/tecnico" element={<TechnicianDashboard user={user} onLogout={onLogout} />} />
+        <Route path="/tecnico/conversas" element={<TeamConversations user={user} />} />
         <Route path="*" element={<Navigate to="/tecnico" replace />} />
       </Routes>
     );

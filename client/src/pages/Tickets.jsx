@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Plus, Filter, ChevronRight, CalendarDays, Ticket, MessageCircle } from "lucide-react";
+import { Search, Plus, Filter, ChevronRight, CalendarDays, Ticket } from "lucide-react";
 import TicketStatus from "../components/TicketStatus.jsx";
 
 const STATUS_OPTIONS = ["Todos", "Aguardando atendimento", "Em atendimento", "Aguardando cliente", "Resolvido", "Cancelado"];
@@ -31,7 +31,7 @@ export default function Tickets({ tickets = [] }) {
         {filtered.length ? (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Solicitação</th><th>Categoria</th><th>Prioridade</th><th>Data de abertura</th><th>Status</th><th>Acesso</th></tr></thead>
+              <thead><tr><th>Solicitação</th><th>Categoria</th><th>Prioridade</th><th>Data de abertura</th><th>Status</th><th>Detalhes</th></tr></thead>
               <tbody>
                 {filtered.map(ticket => (
                   <tr key={ticket.id}>
@@ -40,7 +40,7 @@ export default function Tickets({ tickets = [] }) {
                     <td><span className={`priority priority-${String(ticket.priority).toLowerCase()}`}>{ticket.priority}</span></td>
                     <td><span className="date-cell"><CalendarDays size={14} />{ticket.date ? new Date(`${ticket.date}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</span></td>
                     <td><TicketStatus status={ticket.status} /></td>
-                    <td><div className="ticket-row-actions"><Link className="ticket-chat-link" to={`/chamados/${ticket.id}#conversa`}><MessageCircle size={15} /> Conversar</Link><Link className="row-arrow" to={`/chamados/${ticket.id}`} aria-label="Detalhes do chamado"><ChevronRight size={18} /></Link></div></td>
+                    <td><Link className="row-arrow" to={`/chamados/${ticket.id}`} aria-label="Detalhes do chamado"><ChevronRight size={18} /></Link></td>
                   </tr>
                 ))}
               </tbody>

@@ -1,10 +1,11 @@
 import React from 'react';
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Ticket, PlusCircle, UserRound, LogOut, Headset, X } from "lucide-react";
+import { LayoutDashboard, Ticket, PlusCircle, UserRound, LogOut, Headset, X, MessageCircle } from "lucide-react";
 
 const links = [
   {to:"/painel",label:"Visão geral",icon:LayoutDashboard},
   {to:"/chamados",label:"Meus chamados",icon:Ticket},
+  {to:"/conversas",label:"Conversar com a equipe",icon:MessageCircle},
   {to:"/novo-chamado",label:"Novo chamado",icon:PlusCircle},
   {to:"/perfil",label:"Meu perfil",icon:UserRound}
 ];
