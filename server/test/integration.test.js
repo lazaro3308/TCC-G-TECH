@@ -53,7 +53,15 @@ async function main() {
       ["Técnico Migrado", "tecnico.migrado@gtech.test", pendingHash, null],
     );
     await connection.query(readFileSync(join(root, "database", "migrations", "004_ativar_solicitacoes_tecnicos.sql"), "utf8"));
-    await connection.query(readFileSync(join(root, "migrations", "004_perfil_avatar.sql"), "utf8"));
+    // O schema atual já cria avatar_url. A migração é destinada a bancos legados;
+    // aplique-a somente quando a coluna ainda não existir.
+    const [avatarColumns] = await connection.execute(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+      ["usuarios", "avatar_url"],
+    );
+    if (avatarColumns.length === 0) {
+      await connection.query(readFileSync(join(root, "migrations", "004_perfil_avatar.sql"), "utf8"));
+    }
     const [migrated] = await connection.execute(
       "SELECT perfil,ativo FROM usuarios WHERE email=? LIMIT 1",
       ["tecnico.migrado@gtech.test"],
