@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Tag, Flag, MessageSquare, ShieldCheck, UserRound, RefreshCw } from "lucide-react";
 import TicketStatus from "../components/TicketStatus.jsx";
+import TicketChat from "../components/TicketChat.jsx";
 import { getTicketHistory } from "../services/api.js";
 
 export default function TicketDetails({ tickets }) {
@@ -105,6 +106,8 @@ export default function TicketDetails({ tickets }) {
             <p className="history-feedback">Ainda não há eventos registrados para este chamado.</p>
           )}
         </div>
+
+        <TicketChat ticketId={id} />
 
         <div className="privacy-note">
           <ShieldCheck size={17} /> O histórico é atualizado automaticamente a cada 15 segundos.
