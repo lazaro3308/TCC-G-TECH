@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   senha_hash VARCHAR(255) NOT NULL,
   empresa VARCHAR(160) NULL,
   telefone VARCHAR(30) NULL,
+  avatar_url MEDIUMTEXT NULL,
   perfil ENUM('cliente','tecnico','admin') NOT NULL DEFAULT 'cliente',
   ativo TINYINT(1) NOT NULL DEFAULT 1,
   criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
