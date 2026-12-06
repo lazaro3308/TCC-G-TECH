@@ -2509,3 +2509,16 @@ button, a, input, select, textarea { touch-action: manipulation; }
  .tech-shell .tech-brand>span{width:36px;height:36px;font-size:20px}
  .tech-shell>.tech-content{padding:14px 10px}
 }
+
+/* CORRECAO: CHAT DO CLIENTE USA TODA A LARGURA DISPONIVEL */
+.team-chat-layout-client{grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0}
+.team-chat-layout-client>.team-chat-main{width:100%;min-width:0}
+.team-chat-main-head>div{flex:1;min-width:0}
+.team-chat-main-head>div strong{display:block;overflow-wrap:anywhere}
+.team-chat-main-head>.team-chat-status{flex:none;margin-left:auto}
+.team-chat-main-head>div span{display:block;overflow-wrap:anywhere;line-height:1.5}
+.team-chat-messages{width:100%;min-width:0}
+@media(max-width:600px){
+ .team-chat-layout-client{grid-template-columns:minmax(0,1fr)!important}
+ .team-chat-main-head>.team-chat-status{margin-left:0}
+}
