@@ -800,6 +800,82 @@ app.post("/chamados/:id/mensagens", auth, async (req, res) => {
   }
 });
 
+// CONVERSA DIRETA CLIENTE ↔ EQUIPE TÉCNICA (independente dos chamados)
+function validTeamMessagePayload(body) {
+  const cleanMessage = typeof body?.mensagem === "string" ? body.mensagem.trim() : "";
+  const image = body?.imagem_data ?? null;
+  const imageType = body?.imagem_tipo ?? null;
+  if (cleanMessage.length > 2000 ||
+      (image != null && (typeof image !== "string" || image.length > 1400000 ||
+        !/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))) ||
+      (imageType != null && !["image/jpeg", "image/png", "image/webp"].includes(imageType)) ||
+      (!cleanMessage && !image) || (image && !imageType)) return null;
+  return { cleanMessage, image, imageType };
+}
+
+app.get("/conversas", auth, async (req, res) => {
+  try {
+    if (req.user.perfil === "cliente") return res.json({ conversas: [], cliente_id: req.user.id });
+    if (req.user.perfil !== "tecnico") return res.status(403).json({ mensagem: "Acesso exclusivo da equipe técnica." });
+    const [rows] = await db.execute(
+      `SELECT u.id cliente_id,u.nome cliente_nome,u.email cliente_email,
+        (SELECT m.mensagem FROM mensagens_equipe m WHERE m.cliente_id=u.id ORDER BY m.criado_em DESC,m.id DESC LIMIT 1) ultima_mensagem,
+        (SELECT m.imagem_data IS NOT NULL FROM mensagens_equipe m WHERE m.cliente_id=u.id ORDER BY m.criado_em DESC,m.id DESC LIMIT 1) ultima_tem_imagem,
+        (SELECT m.criado_em FROM mensagens_equipe m WHERE m.cliente_id=u.id ORDER BY m.criado_em DESC,m.id DESC LIMIT 1) ultima_data
+       FROM usuarios u WHERE u.perfil='cliente' AND EXISTS (SELECT 1 FROM mensagens_equipe m WHERE m.cliente_id=u.id)
+       ORDER BY ultima_data DESC LIMIT 200`,
+    );
+    return res.json({ conversas: rows });
+  } catch (error) {
+    console.error("Conversa equipe - listar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível carregar as conversas." });
+  }
+});
+
+app.get("/conversas/:clienteId/mensagens", auth, async (req, res) => {
+  const clientId = Number(req.params.clienteId);
+  if (!Number.isSafeInteger(clientId) || clientId <= 0 ||
+      (req.user.perfil === "cliente" && clientId !== req.user.id) ||
+      !["cliente", "tecnico"].includes(req.user.perfil)) return res.status(403).json({ mensagem: "Você não tem acesso a esta conversa." });
+  try {
+    const [clients] = await db.execute("SELECT id FROM usuarios WHERE id=? AND perfil='cliente' AND ativo=1 LIMIT 1", [clientId]);
+    if (!clients.length) return res.status(404).json({ mensagem: "Cliente não encontrado." });
+    const [rows] = await db.execute(
+      `SELECT m.id,m.cliente_id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
+        u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
+       FROM mensagens_equipe m JOIN usuarios u ON u.id=m.autor_id
+       WHERE m.cliente_id=? ORDER BY m.criado_em ASC,m.id ASC LIMIT 300`, [clientId]);
+    return res.json({ mensagens: rows });
+  } catch (error) {
+    console.error("Conversa equipe - mensagens:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível carregar as mensagens." });
+  }
+});
+
+app.post("/conversas/:clienteId/mensagens", auth, async (req, res) => {
+  const clientId = Number(req.params.clienteId);
+  const payload = validTeamMessagePayload(req.body || {});
+  if (!Number.isSafeInteger(clientId) || clientId <= 0 ||
+      (req.user.perfil === "cliente" && clientId !== req.user.id) ||
+      !["cliente", "tecnico"].includes(req.user.perfil)) return res.status(403).json({ mensagem: "Você não tem acesso a esta conversa." });
+  if (!payload) return res.status(400).json({ mensagem: "Envie uma mensagem de até 2.000 caracteres e uma imagem JPG, PNG ou WEBP de até 1 MB." });
+  try {
+    const [clients] = await db.execute("SELECT id FROM usuarios WHERE id=? AND perfil='cliente' AND ativo=1 LIMIT 1", [clientId]);
+    if (!clients.length) return res.status(404).json({ mensagem: "Cliente não encontrado." });
+    const [result] = await db.execute(
+      "INSERT INTO mensagens_equipe(cliente_id,autor_id,mensagem,imagem_data,imagem_tipo) VALUES(?,?,?,?,?)",
+      [clientId, req.user.id, payload.cleanMessage || null, payload.image, payload.imageType]);
+    const [rows] = await db.execute(
+      `SELECT m.id,m.cliente_id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
+        u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
+       FROM mensagens_equipe m JOIN usuarios u ON u.id=m.autor_id WHERE m.id=?`, [result.insertId]);
+    return res.status(201).json({ mensagem: rows[0] });
+  } catch (error) {
+    console.error("Conversa equipe - enviar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível enviar a mensagem." });
+  }
+});
+
 // ROTA: GET /chamados
 // Lista chamados: técnicos veem todos com filtros; clientes veem apenas os próprios chamados
 app.get("/chamados", auth, async (req, res) => {
@@ -1033,6 +1109,24 @@ async function ensureChatSchema(connection) {
   `);
 }
 
+
+async function ensureTeamChatSchema(connection) {
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS mensagens_equipe (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      cliente_id BIGINT UNSIGNED NOT NULL,
+      autor_id BIGINT UNSIGNED NOT NULL,
+      mensagem VARCHAR(2000) NULL,
+      imagem_data MEDIUMTEXT NULL,
+      imagem_tipo VARCHAR(40) NULL,
+      criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_mensagens_equipe_cliente FOREIGN KEY (cliente_id) REFERENCES usuarios(id),
+      CONSTRAINT fk_mensagens_equipe_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id),
+      INDEX idx_mensagens_equipe_cliente_data (cliente_id, criado_em, id)
+    ) ENGINE=InnoDB
+  `);
+}
+
 async function ensureTicketAttachmentsSchema(connection) {
   await connection.query(`
     CREATE TABLE IF NOT EXISTS anexos_chamados (
@@ -1070,6 +1164,7 @@ db.getConnection()
     try {
       await ensureProfileSchema(connection);
       await ensureChatSchema(connection);
+      await ensureTeamChatSchema(connection);
       await ensureTicketAttachmentsSchema(connection);
     } finally {
       connection.release();
