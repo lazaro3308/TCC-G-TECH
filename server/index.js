@@ -700,6 +700,73 @@ app.delete("/chamados/:id", auth, async (req, res) => {
   }
 });
 
+// CHAT DO CHAMADO
+// Cliente acessa somente os próprios chamados; técnicos acessam a fila técnica.
+async function findChatTicket(id, user) {
+  const lookup = ticketLookup(id);
+  const [rows] = await db.execute(
+    `SELECT c.id,c.codigo,c.cliente_id FROM chamados c WHERE ${lookup.sql} LIMIT 1`,
+    [lookup.value],
+  );
+  const ticket = rows[0];
+  if (!ticket) return null;
+  if (user.perfil === "cliente" && Number(ticket.cliente_id) !== Number(user.id)) return null;
+  if (user.perfil !== "cliente" && user.perfil !== "tecnico") return null;
+  return ticket;
+}
+
+app.get("/chamados/:id/mensagens", auth, async (req, res) => {
+  try {
+    const ticket = await findChatTicket(req.params.id, req.user);
+    if (!ticket) return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    const [rows] = await db.execute(
+      `SELECT m.id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
+              u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
+       FROM mensagens_chamados m
+       JOIN usuarios u ON u.id=m.autor_id
+       WHERE m.chamado_id=?
+       ORDER BY m.criado_em ASC,m.id ASC
+       LIMIT 300`,
+      [ticket.id],
+    );
+    return res.json({ mensagens: rows });
+  } catch (error) {
+    console.error("Chat - listar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível carregar a conversa." });
+  }
+});
+
+app.post("/chamados/:id/mensagens", auth, async (req, res) => {
+  const { mensagem, imagem_data: image, imagem_tipo: imageType } = req.body || {};
+  const cleanMessage = typeof mensagem === "string" ? mensagem.trim() : "";
+  if (cleanMessage.length > 2000 ||
+      (image != null && (typeof image !== "string" || image.length > 1400000 ||
+        !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))) ||
+      (imageType != null && !["image/jpeg","image/png","image/webp"].includes(imageType)) ||
+      (!cleanMessage && !image) ||
+      (image && !imageType)) {
+    return res.status(400).json({ mensagem: "Envie uma mensagem de até 2.000 caracteres e uma imagem JPG, PNG ou WEBP de até 1 MB." });
+  }
+  try {
+    const ticket = await findChatTicket(req.params.id, req.user);
+    if (!ticket) return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    const [result] = await db.execute(
+      "INSERT INTO mensagens_chamados(chamado_id,autor_id,mensagem,imagem_data,imagem_tipo) VALUES(?,?,?,?,?)",
+      [ticket.id, req.user.id, cleanMessage || null, image || null, imageType || null],
+    );
+    const [rows] = await db.execute(
+      `SELECT m.id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
+              u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
+       FROM mensagens_chamados m JOIN usuarios u ON u.id=m.autor_id WHERE m.id=?`,
+      [result.insertId],
+    );
+    return res.status(201).json({ mensagem: rows[0] });
+  } catch (error) {
+    console.error("Chat - enviar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível enviar a mensagem." });
+  }
+});
+
 // ROTA: GET /chamados
 // Lista chamados: técnicos veem todos com filtros; clientes veem apenas os próprios chamados
 app.get("/chamados", auth, async (req, res) => {
@@ -916,6 +983,23 @@ app.use((error, _req, res, _next) => {
 
 // INICIALIZAÇÃO DO SERVIDOR
 // Garante a coluna usada pelo perfil antes de disponibilizar as rotas de autenticação.
+async function ensureChatSchema(connection) {
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS mensagens_chamados (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      chamado_id BIGINT UNSIGNED NOT NULL,
+      autor_id BIGINT UNSIGNED NOT NULL,
+      mensagem VARCHAR(2000) NULL,
+      imagem_data MEDIUMTEXT NULL,
+      imagem_tipo VARCHAR(40) NULL,
+      criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_mensagens_chamado FOREIGN KEY (chamado_id) REFERENCES chamados(id) ON DELETE CASCADE,
+      CONSTRAINT fk_mensagens_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id),
+      INDEX idx_mensagens_chamado_data (chamado_id, criado_em, id)
+    ) ENGINE=InnoDB
+  `);
+}
+
 async function ensureProfileSchema(connection) {
   const [columns] = await connection.execute(
     "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'avatar_url'",
@@ -934,6 +1018,7 @@ db.getConnection()
   .then(async (connection) => {
     try {
       await ensureProfileSchema(connection);
+      await ensureChatSchema(connection);
     } finally {
       connection.release();
     }
