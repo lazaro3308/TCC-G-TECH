@@ -46,7 +46,7 @@ export default function AdminDashboard({user,onLogout}){
   return <main className="tech-shell">
     <header className="tech-header">
       <div className="tech-brand"><span>G</span><div><strong>G-TECH</strong><small>ADMINISTRAÇÃO</small></div></div>
-      <div className="tech-user"><ShieldCheck size={17}/><span>{user?.nome||"Administrador"}</span><button onClick={onLogout} title="Sair" aria-label="Sair"><LogOut size={17}/></button></div>
+      <div className="tech-user"><ShieldCheck size={17}/><span>{user?.nome||"Administrador"}</span><button onClick={() => window.location.assign("/perfil")} title="Meu perfil" aria-label="Meu perfil"><UserRound size={17}/></button><button onClick={onLogout} title="Sair" aria-label="Sair"><LogOut size={17}/></button></div>
     </header>
     <section className="tech-content">
       <div className="tech-title"><div><span className="eyebrow">CONTROLE DE ACESSO</span><h1>Administração</h1><p>Analise solicitações e gerencie o acesso da equipe técnica.</p></div>
