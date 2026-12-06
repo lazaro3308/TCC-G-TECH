@@ -162,7 +162,7 @@ cd TCC-G-TECH
 2. Abra o phpMyAdmin ou outro cliente MySQL.
 3. Importe e execute `server/database/schema.sql`.
 4. O script prepara o banco `g_tech_suporte` e as tabelas utilizadas pela aplicação, incluindo `mensagens_chamados` e `anexos_chamados`.
-5. **Banco já existente:** faça um backup antes de qualquer alteração. Execute, nesta ordem, `server/database/migrations/001_indice_fila_tecnica.sql`, `002_historico_mensagem_texto.sql` e `003_aprovacao_tecnicos.sql`. A migração 003 habilita o perfil administrativo e cria uma tabela histórica de solicitações; ela pode permanecer no banco, mas não participa do cadastro técnico atual. Execute somente migrações ainda não aplicadas. Se já existirem solicitações técnicas pendentes que devam virar contas ativas, execute também `004_ativar_solicitacoes_tecnicos.sql` após a 003. Essa migração preserva o histórico e não altera contas já existentes. Não é necessário recriar o banco nem apagar registros.
+5. **Banco já existente:** faça um backup antes de qualquer alteração. Execute somente as migrações ainda não aplicadas, na ordem: `001_indice_fila_tecnica.sql`, `002_historico_mensagem_texto.sql`, `003_aprovacao_tecnicos.sql`, `004_ativar_solicitacoes_tecnicos.sql` (somente se precisar ativar solicitações antigas), `005_chat_chamados.sql` e `006_anexos_chamados.sql`, todas em `server/migrations/`. As migrações 005 e 006 criam as estruturas do bate-papo e dos anexos. Não é necessário recriar o banco nem apagar registros.
 
 ### 3. Configurar a API
 
@@ -267,9 +267,9 @@ O repositório inclui documentos complementares:
 
 ## 📌 Estado atual e próximas etapas
 
-**Implementado:** autenticação de clientes, técnicos e administradores; cadastro técnico com acesso imediato; gestão administrativa de acesso técnico; abertura e consulta de chamados; painel técnico; atribuição de responsáveis; filtros; histórico cronológico; atualização de status e resposta; confirmação de abertura e acompanhamento periódico; testes automatizados de validação e integração da API.
+**Implementado:** autenticação de clientes, técnicos e administradores; cadastro técnico com acesso imediato; gestão administrativa de acesso técnico; abertura e consulta de chamados; painel técnico; atribuição de responsáveis; filtros; histórico cronológico; atualização de status e resposta; bate-papo por chamado; atalho para conversar com a equipe técnica; anexos na abertura e visualização de arquivos; confirmação de abertura e acompanhamento periódico; testes automatizados de validação e integração da API.
 
-**Planejado ou pendente de evolução:** perfil de funcionários, edição de perfil, anexos, notificações em tempo real, recuperação de senha, autenticação multifator e auditoria ampliada. O aplicativo móvel está em desenvolvimento em repositório separado.
+**Planejado ou pendente de evolução:** perfil de funcionários, edição de perfil, notificações em tempo real, recuperação de senha, autenticação multifator e auditoria ampliada. O aplicativo móvel está em desenvolvimento em repositório separado.
 
 A atualização automática atual utiliza *polling* a cada 15 segundos enquanto a tela está aberta. Isso não equivale a notificações push, e-mail ou comunicação em tempo real por WebSocket.
 
