@@ -156,3 +156,12 @@ export async function setTechnicianActive(id, ativo) {
     body: JSON.stringify({ ativo }),
   });
 }
+export async function getTicketMessages(id) {
+  return (await apiRequest(`/chamados/${encodeURIComponent(id)}/mensagens`)).mensagens || [];
+}
+export async function sendTicketMessage(id, data) {
+  return (await apiRequest(`/chamados/${encodeURIComponent(id)}/mensagens`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })).mensagem;
+}
