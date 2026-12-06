@@ -807,7 +807,7 @@ function validTeamMessagePayload(body) {
   const imageType = body?.imagem_tipo ?? null;
   if (cleanMessage.length > 2000 ||
       (image != null && (typeof image !== "string" || image.length > 1400000 ||
-        !/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))) ||
+        !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))) ||
       (imageType != null && !["image/jpeg", "image/png", "image/webp"].includes(imageType)) ||
       (!cleanMessage && !image) || (image && !imageType)) return null;
   return { cleanMessage, image, imageType };
