@@ -55,6 +55,9 @@ Solicitações de suporte podem ficar difíceis de acompanhar quando são regist
 - Abertura de chamados com título, categoria, prioridade e descrição.
 - Confirmação de abertura com protocolo.
 - Consulta dos próprios chamados e visualização dos detalhes.
+- Atalho **Conversar** na lista de chamados, levando diretamente ao bate-papo daquele atendimento.
+- Envio de até 3 anexos na abertura do chamado: imagens JPG, PNG, WEBP e documentos PDF, com limite de 2 MB por arquivo.
+- Visualização dos anexos enviados tanto pelo cliente quanto pela equipe técnica.
 - Acompanhamento do status e da resposta técnica.
 - Atualização periódica da lista e da tela de confirmação enquanto a página está aberta.
 
@@ -73,6 +76,7 @@ Solicitações de suporte podem ficar difíceis de acompanhar quando são regist
 - Atribuição e remoção de técnico responsável, com validação no servidor.
 - Atualização do status e registro de resposta técnica.
 - Histórico cronológico de abertura, atribuições, alterações e respostas.
+- Bate-papo por chamado entre cliente e equipe técnica, com envio de imagens.
 - Exibição de indicadores resumidos de atendimento.
 
 ### API e proteção de acesso
@@ -107,7 +111,7 @@ O sistema está dividido em duas aplicações principais:
 1. **Cliente web:** interface React responsável pelas telas de cadastro, autenticação, abertura e consulta de chamados.
 2. **API:** aplicação Node.js/Express responsável pelas regras de negócio, autenticação, autorização e comunicação com o MySQL.
 
-O banco de dados mantém os registros necessários para usuários, chamados e histórico de atendimento. A documentação técnica do repositório detalha os fluxos e a modelagem.
+O banco de dados mantém os registros necessários para usuários, chamados, anexos e histórico de atendimento. Os arquivos anexados são armazenados em `anexos_chamados`, associados ao chamado e ao usuário que realizou o envio. A documentação técnica do repositório detalha os fluxos e a modelagem.
 
 ## 📁 Estrutura do repositório
 
@@ -157,7 +161,7 @@ cd TCC-G-TECH
 1. Inicie o serviço MySQL (por exemplo, pelo XAMPP).
 2. Abra o phpMyAdmin ou outro cliente MySQL.
 3. Importe e execute `server/database/schema.sql`.
-4. O script prepara o banco `g_tech_suporte` e as tabelas utilizadas pela aplicação.
+4. O script prepara o banco `g_tech_suporte` e as tabelas utilizadas pela aplicação, incluindo `mensagens_chamados` e `anexos_chamados`.
 5. **Banco já existente:** faça um backup antes de qualquer alteração. Execute, nesta ordem, `server/database/migrations/001_indice_fila_tecnica.sql`, `002_historico_mensagem_texto.sql` e `003_aprovacao_tecnicos.sql`. A migração 003 habilita o perfil administrativo e cria uma tabela histórica de solicitações; ela pode permanecer no banco, mas não participa do cadastro técnico atual. Execute somente migrações ainda não aplicadas. Se já existirem solicitações técnicas pendentes que devam virar contas ativas, execute também `004_ativar_solicitacoes_tecnicos.sql` após a 003. Essa migração preserva o histórico e não altera contas já existentes. Não é necessário recriar o banco nem apagar registros.
 
 ### 3. Configurar a API
@@ -226,7 +230,7 @@ npm run build
 
 O comando executa o script de build do cliente.
 
-## 🔌 Principais rotas da API
+## 📎 Anexos e conversa dos chamados\n\nNa abertura, o cliente pode anexar até 3 arquivos (JPG, PNG, WEBP ou PDF), com até 2 MB por arquivo. O servidor valida o tipo declarado e a assinatura do conteúdo antes de armazenar os dados no MySQL. Os anexos são exibidos no detalhe do chamado para o cliente e para a equipe técnica. O bate-papo é acessado pelo atalho **Conversar** na lista de chamados ou pelo botão **Conversar com técnico** no detalhe.\n\n## 🔌 Principais rotas da API
 
 | Método | Rota | Finalidade |
 |---|---|---|
