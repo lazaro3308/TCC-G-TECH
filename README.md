@@ -230,7 +230,12 @@ npm run build
 
 O comando executa o script de build do cliente.
 
-## 📎 Anexos e conversa dos chamados\n\nNa abertura, o cliente pode anexar até 3 arquivos (JPG, PNG, WEBP ou PDF), com até 2 MB por arquivo. O servidor valida o tipo declarado e a assinatura do conteúdo antes de armazenar os dados no MySQL. Os anexos são exibidos no detalhe do chamado para o cliente e para a equipe técnica. O bate-papo é acessado pelo atalho **Conversar** na lista de chamados ou pelo botão **Conversar com técnico** no detalhe.\n\n## 🔌 Principais rotas da API
+## 📎 Anexos dos chamados e conversa com a equipe
+
+Na abertura, o cliente pode anexar até 3 arquivos (JPG, PNG, WEBP ou PDF), com até 2 MB por arquivo. O servidor valida o tipo declarado e a assinatura do conteúdo antes de armazenar os dados no MySQL. Os anexos ficam disponíveis no detalhe do chamado para o cliente e para a equipe técnica.
+
+A conversa com a equipe fica em uma área própria, fora dos chamados. O cliente inicia o contato e qualquer técnico ativo pode responder pela caixa de entrada compartilhada.
+
 
 | Método | Rota | Finalidade |
 |---|---|---|
@@ -247,7 +252,10 @@ O comando executa o script de build do cliente.
 | PATCH | `/chamados/:id` | Atualizar status, resposta e responsável como técnico |
 | GET | `/tecnico/resumo` | Consultar indicadores do painel técnico |
 | GET | `/tecnico/responsaveis` | Listar técnicos ativos para atribuição |
-| GET | `/chamados/:id/historico` | Consultar histórico autorizado do chamado |\n| GET | `/conversas` | Listar conversas disponíveis para a equipe técnica |\n| GET | `/conversas/:clienteId/mensagens` | Consultar mensagens da conversa do cliente |\n| POST | `/conversas/:clienteId/mensagens` | Enviar mensagem ou imagem na conversa com a equipe |
+| GET | `/chamados/:id/historico` | Consultar histórico autorizado do chamado |
+| GET | `/conversas` | Listar conversas disponíveis para a equipe técnica |
+| GET | `/conversas/:clienteId/mensagens` | Consultar mensagens da conversa do cliente |
+| POST | `/conversas/:clienteId/mensagens` | Enviar mensagem ou imagem na conversa com a equipe |
 
 ## 📱 Aplicativo móvel
 
