@@ -300,7 +300,8 @@ app.post("/auth/login", authLimit, async (req, res) => {
     if (mobileClient) response.token = token;
     return res.json(response);
   } catch (error) {
-    console.error("Login:", error.code);
+    // Registra a mensagem SQL no terminal para facilitar o diagnóstico sem expor detalhes ao usuário.
+    console.error("Login:", error.code, error.sqlMessage || error.message);
     return res.status(500).json({ mensagem: "Falha na autenticação." });
   }
 });
@@ -914,13 +915,31 @@ app.use((error, _req, res, _next) => {
 });
 
 // INICIALIZAÇÃO DO SERVIDOR
-// Testa a conexão com o MySQL antes de abrir a porta HTTP; encerra se o banco estiver indisponível
+// Garante a coluna usada pelo perfil antes de disponibilizar as rotas de autenticação.
+async function ensureProfileSchema(connection) {
+  const [columns] = await connection.execute(
+    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'avatar_url'",
+  );
+
+  if (columns.length === 0) {
+    await connection.query(
+      "ALTER TABLE usuarios ADD COLUMN avatar_url MEDIUMTEXT NULL AFTER telefone",
+    );
+    console.log("Banco atualizado: coluna usuarios.avatar_url criada.");
+  }
+}
+
+// Testa a conexão e aplica apenas a migração aditiva ausente antes de abrir a API.
 db.getConnection()
-  .then((connection) => {
-    connection.release();
+  .then(async (connection) => {
+    try {
+      await ensureProfileSchema(connection);
+    } finally {
+      connection.release();
+    }
     app.listen(PORT, () => console.log("G-TECH API ativa na porta " + PORT));
   })
   .catch((error) => {
-    console.error("MySQL indisponível:", error.code);
+    console.error("Inicialização do MySQL:", error.code, error.sqlMessage || error.message);
     process.exit(1);
   });
