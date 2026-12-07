@@ -37,3 +37,33 @@
   .tech-stats { gap: 8px; }
   .tech-stats article { min-width: 0; padding: 11px; }
 }
+
+/* Perfil técnico: usa o mesmo enquadramento do painel e mantém o formulário centralizado. */
+.tech-profile-page {
+  display: flex;
+  flex-direction: column;
+}
+.tech-profile-content {
+  width: min(100%, 1320px);
+}
+.tech-profile-content .profile-card {
+  width: min(100%, 860px);
+  max-width: 860px;
+  margin-inline: auto;
+  padding: clamp(22px, 3vw, 34px);
+}
+.tech-profile-content .profile-edit-form {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .tech-profile-content {
+    padding-inline: 14px;
+  }
+  .tech-profile-content .profile-card {
+    width: 100%;
+    padding: 18px;
+  }
+  .tech-profile-content .profile-save-button {
+    width: 100%;
+  }
+}
