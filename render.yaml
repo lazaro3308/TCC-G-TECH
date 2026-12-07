@@ -12,7 +12,7 @@ services:
       - key: DB_TLS
         value: "true"
       - key: ALLOW_PUBLIC_TECHNICIAN_SIGNUP
-        value: "false"
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: DB_HOST
