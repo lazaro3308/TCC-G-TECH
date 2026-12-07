@@ -1151,6 +1151,19 @@ async function ensureTicketAttachmentsSchema(connection) {
   `);
 }
 
+async function ensureTicketPrioritySchema(connection) {
+  const [columns] = await connection.execute(
+    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chamados' AND COLUMN_NAME = 'prioridade'",
+  );
+
+  if (columns.length === 0) {
+    await connection.query(
+      "ALTER TABLE chamados ADD COLUMN prioridade ENUM('Baixa','Normal','Alta','Urgente') NOT NULL DEFAULT 'Normal' AFTER categoria",
+    );
+    console.log("Banco atualizado: coluna chamados.prioridade criada.");
+  }
+}
+
 async function ensureProfileSchema(connection) {
   const [columns] = await connection.execute(
     "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios' AND COLUMN_NAME = 'avatar_url'",
@@ -1179,6 +1192,7 @@ db.getConnection()
   .then(async (connection) => {
     try {
       await ensureProfileSchema(connection);
+      await ensureTicketPrioritySchema(connection);
       await ensureChatSchema(connection);
       await ensureTeamChatSchema(connection);
       await ensureTicketAttachmentsSchema(connection);
