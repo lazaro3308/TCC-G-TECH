@@ -50,4 +50,3 @@ const { stdin: input, stdout: output } = require("node:process");
   console.error("Não foi possível criar o administrador. Confira a conexão com o MySQL.");
   process.exit(1);
 });
-
