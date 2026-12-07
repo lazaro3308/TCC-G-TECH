@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12779)
-Total output lines: 1194
-
 // Carrega as variáveis de ambiente definidas no arquivo .env para process.env
 require("dotenv").config();
 
@@ -479,7 +476,294 @@ app.patch("/admin/tecnicos/:id", auth, administrator, async (req, res) => {
     return res.json({ mensagem: ativo ? "Acesso do técnico reativado." : "Acesso do técnico desativado." });
   } catch (error) {
     console.error("Estado do técnico:", error.code);
-    return res.status(500).json({ mensagem: "Não foi possível alterar o a…2779 tokens truncated…
+    return res.status(500).json({ mensagem: "Não foi possível alterar o acesso do técnico." });
+  }
+});
+
+// ROTA: POST /chamados
+// Cria um chamado e registra o evento inicial no histórico dentro de uma transação atômica
+app.post("/chamados", auth, async (req, res) => {
+  if (req.user.perfil !== "cliente") {
+    return res.status(403).json({ mensagem: "Somente clientes podem abrir chamados." });
+  }
+
+  const ticketValidationError = validateTicketPayload(req.body);
+  if (ticketValidationError) return res.status(400).json({ mensagem: ticketValidationError });
+  const { titulo, categoria, prioridade, descricao } = req.body;
+  const attachments = req.body.anexos === undefined ? [] : req.body.anexos;
+  if (!Array.isArray(attachments) || attachments.length > 3) return res.status(400).json({ mensagem: "Anexe no máximo 3 arquivos por chamado." });
+  const allowedAttachmentTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+  const parsedAttachments = [];
+  for (const file of attachments) {
+    if (!file || typeof file.nome !== "string" || file.nome.trim().length < 1 || file.nome.length > 180 || !allowedAttachmentTypes.includes(file.tipo) || typeof file.dados !== "string") return res.status(400).json({ mensagem: "Um dos anexos possui dados ou formato inválido." });
+    const match = file.dados.match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!match || match[1] !== file.tipo) return res.status(400).json({ mensagem: "Conteúdo de anexo inválido." });
+    const buffer = Buffer.from(match[2], "base64");
+    if (!buffer.length || buffer.length > 2 * 1024 * 1024 || buffer.toString("base64") !== match[2]) return res.status(400).json({ mensagem: "Cada anexo deve ter no máximo 2 MB." });
+    const validSignature = file.tipo === "image/jpeg" ? buffer.subarray(0,3).equals(Buffer.from([0xff,0xd8,0xff]))
+      : file.tipo === "image/png" ? buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+      : file.tipo === "image/webp" ? buffer.subarray(0,4).toString() === "RIFF" && buffer.subarray(8,12).toString() === "WEBP"
+      : buffer.subarray(0,5).toString() === "%PDF-";
+    if (!validSignature) return res.status(400).json({ mensagem: "O conteúdo de um arquivo não corresponde ao formato informado." });
+    parsedAttachments.push({ nome: file.nome.trim(), tipo: file.tipo, tamanho: buffer.length, dados: buffer });
+  }
+
+  const codigo = "GT-" + new Date().getFullYear() + "-" +
+    crypto.randomBytes(4).toString("hex").toUpperCase();
+  let connection;
+  let transactionStarted = false;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [result] = await connection.execute(
+      "INSERT INTO chamados(codigo,cliente_id,titulo,categoria,prioridade,descricao) VALUES(?,?,?,?,?,?)",
+      [codigo, req.user.id, titulo.trim(), categoria.trim(), prioridade, descricao.trim()],
+    );
+    await connection.execute(
+      "INSERT INTO historico_chamados(chamado_id,autor_id,mensagem) VALUES(?,?,?)",
+      [result.insertId, req.user.id, "Chamado aberto pelo cliente."],
+    );
+    for (const file of parsedAttachments) {
+      await connection.execute("INSERT INTO anexos_chamados(chamado_id,autor_id,nome,tipo,tamanho,dados) VALUES(?,?,?,?,?,?)",
+        [result.insertId, req.user.id, file.nome, file.tipo, file.tamanho, file.dados]);
+    }
+    await connection.commit();
+    transactionStarted = false;
+    return res.status(201).json({
+      chamado: {
+        id: result.insertId,
+        codigo,
+        titulo: titulo.trim(),
+        categoria: categoria.trim(),
+        prioridade,
+        status: "Aguardando atendimento",
+        descricao: descricao.trim(),
+      },
+    });
+  } catch (error) {
+    if (connection && transactionStarted) await connection.rollback();
+    console.error("Chamado:", error.code || error.message);
+    const message = error.code === "ER_NO_SUCH_TABLE"
+      ? "Estrutura do banco incompleta: verifique as tabelas chamados e historico_chamados."
+      : error.code === "ER_NO_REFERENCED_ROW_2"
+        ? "O cliente da sessão não foi encontrado no banco. Entre novamente."
+        : error.code === "ER_BAD_FIELD_ERROR"
+          ? "A estrutura da tabela chamados está desatualizada. É necessária uma migração."
+          : "Não foi possível registrar o chamado. Verifique a conexão com o banco e tente novamente.";
+    return res.status(500).json({ mensagem: message });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+// ROTA: DELETE /chamados/:id/historico
+// Apaga os registros do histórico apenas quando o chamado estiver "Resolvido" ou "Cancelado"
+app.delete("/chamados/:id/historico", auth, technician, async (req, res) => {
+  const lookup = ticketLookup(req.params.id);
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [rows] = await connection.execute(
+      `SELECT c.id, c.codigo, c.status
+       FROM chamados c
+       WHERE ${lookup.sql}
+       LIMIT 1
+       FOR UPDATE`,
+      [lookup.value],
+    );
+
+    const ticket = rows[0];
+
+    if (!ticket) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    }
+
+    if (!["Resolvido", "Cancelado"].includes(ticket.status)) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        mensagem: "Só é possível apagar o histórico de chamados resolvidos ou cancelados.",
+      });
+    }
+
+    const [deleted] = await connection.execute(
+      "DELETE FROM historico_chamados WHERE chamado_id = ?",
+      [ticket.id],
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    return res.status(200).json({
+      mensagem: `Histórico do chamado ${ticket.status.toLowerCase()} apagado com sucesso.`,
+      chamadoId: ticket.id,
+      codigo: ticket.codigo,
+      removidos: deleted.affectedRows || 0,
+    });
+  } catch (error) {
+    if (connection && transactionStarted) {
+      await connection.rollback();
+    }
+    console.error("Apagar histórico:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível apagar o histórico." });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+});
+
+
+ // ROTA: DELETE /chamados/:id
+ // Exclui definitivamente o chamado e seu histórico
+ 
+app.delete("/chamados/:id", auth, async (req, res) => {
+  // Permite exclusão somente para técnicos e administradores
+  if (!["tecnico", "admin"].includes(req.user.perfil)) {
+    return res.status(403).json({
+      mensagem: "Você não tem permissão para excluir chamados."
+    });
+  }
+
+  const lookup = ticketLookup(req.params.id);
+
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await db.getConnection();
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    // Localiza o chamado pelo ID ou código
+    const [rows] = await connection.execute(
+      `SELECT c.id, c.codigo
+       FROM chamados AS c
+       WHERE ${lookup.sql}
+       LIMIT 1
+       FOR UPDATE`,
+      [lookup.value]
+    );
+
+    const ticket = rows[0];
+
+    if (!ticket) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(404).json({
+        mensagem: "Chamado não encontrado."
+      });
+    }
+
+    // Exclui primeiro o histórico relacionado
+    await connection.execute(
+      `DELETE FROM historico_chamados
+       WHERE chamado_id = ?`,
+      [ticket.id]
+    );
+
+    // Exclui o chamado da tabela principal
+    const [result] = await connection.execute(
+      `DELETE FROM chamados
+       WHERE id = ?`,
+      [ticket.id]
+    );
+
+    if (result.affectedRows === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(404).json({
+        mensagem: "Não foi possível excluir o chamado."
+      });
+    }
+
+    // Confirma a exclusão no banco
+    await connection.commit();
+    transactionStarted = false;
+
+    return res.status(200).json({
+      mensagem: "Chamado excluído com sucesso.",
+      id: ticket.id,
+      codigo: ticket.codigo
+    });
+
+  } catch (error) {
+    if (connection && transactionStarted) {
+      await connection.rollback();
+      transactionStarted = false;
+    }
+
+    console.error(
+      "Exclusão de chamado:",
+      error.code,
+      error.sqlMessage || error.message
+    );
+
+    if (error.code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(409).json({
+        mensagem: "Existem outros registros relacionados a este chamado. É necessário verificar essas relações antes da exclusão."
+      });
+    }
+
+    return res.status(500).json({
+      mensagem: "Não foi possível excluir o chamado."
+    });
+
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+});
+
+// CHAT DO CHAMADO
+// Cliente acessa somente os próprios chamados; técnicos acessam a fila técnica.
+async function findChatTicket(id, user) {
+  const lookup = ticketLookup(id);
+  const [rows] = await db.execute(
+    `SELECT c.id,c.codigo,c.cliente_id FROM chamados c WHERE ${lookup.sql} LIMIT 1`,
+    [lookup.value],
+  );
+  const ticket = rows[0];
+  if (!ticket) return null;
+  if (user.perfil === "cliente" && Number(ticket.cliente_id) !== Number(user.id)) return null;
+  if (user.perfil !== "cliente" && user.perfil !== "tecnico") return null;
+  return ticket;
+}
+
+app.get("/chamados/:id/anexos", auth, async (req, res) => {
+  try {
+    const ticket = await findChatTicket(req.params.id, req.user);
+    if (!ticket) return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    const [rows] = await db.execute("SELECT id,nome,tipo,tamanho,dados,criado_em FROM anexos_chamados WHERE chamado_id=? ORDER BY id ASC", [ticket.id]);
+    return res.json({ anexos: rows.map(file => ({ id:file.id, nome:file.nome, tipo:file.tipo, tamanho:Number(file.tamanho), dados:`data:${file.tipo};base64,${Buffer.from(file.dados).toString("base64")}`, criado_em:file.criado_em })) });
+  } catch (error) {
+    console.error("Anexos - listar:", error.code, error.sqlMessage || error.message);
+    return res.status(500).json({ mensagem: "Não foi possível carregar os anexos." });
+  }
+});
+
+app.get("/chamados/:id/mensagens", auth, async (req, res) => {
+  try {
+    const ticket = await findChatTicket(req.params.id, req.user);
+    if (!ticket) return res.status(404).json({ mensagem: "Chamado não encontrado." });
+    const [rows] = await db.execute(
+      `SELECT m.id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
+              u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
+       FROM mensagens_chamados m
+       JOIN usuarios u ON u.id=m.autor_id
+       WHERE m.chamado_id=?
        ORDER BY m.criado_em ASC,m.id ASC
        LIMIT 300`,
       [ticket.id],
@@ -907,4 +1191,3 @@ db.getConnection()
     console.error("Inicialização do MySQL:", error.code, error.sqlMessage || error.message);
     process.exit(1);
   });
-
