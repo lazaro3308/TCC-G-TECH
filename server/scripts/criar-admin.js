@@ -24,6 +24,7 @@ const { stdin: input, stdout: output } = require("node:process");
     user: process.env.DB_USER || "root",
     password: process.env.DB_PASSWORD || "",
     database: process.env.DB_NAME || "g_tech_suporte",
+    ssl: process.env.DB_TLS === "true" ? { minVersion: "TLSv1.2" } : undefined,
   });
 
   try {

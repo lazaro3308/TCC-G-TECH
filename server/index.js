@@ -3,6 +3,7 @@ require("dotenv").config();
 
 // Bibliotecas principais para servidor HTTP, segurança, autenticação, cookies e banco MySQL
 const express = require("express");
+const path = require("node:path");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -40,6 +41,7 @@ const db = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   charset: "utf8mb4",
+  ssl: process.env.DB_TLS === "true" ? { minVersion: "TLSv1.2" } : undefined,
 });
 
 // Configurações padrão do cookie HTTP-only de sessão (reduz risco de roubo via XSS)
@@ -236,6 +238,10 @@ app.post("/auth/register", authLimit, async (req, res) => {
 // ROTA: POST /auth/register-technician
 // Cria conta de técnico já ativa com hash seguro de senha
 app.post("/auth/register-technician", authLimit, async (req, res) => {
+  if (production && process.env.ALLOW_PUBLIC_TECHNICIAN_SIGNUP !== "true") {
+    return res.status(403).json({ mensagem: "Cadastro técnico público está desativado." });
+  }
+
   const { nome, email, senha, telefone } = req.body || {};
   if (
     typeof nome !== "string" || nome.trim().length < 2 || nome.length > 120 ||
@@ -1159,6 +1165,16 @@ async function ensureProfileSchema(connection) {
 }
 
 // Testa a conexão e aplica apenas a migração aditiva ausente antes de abrir a API.
+app.use(express.static(path.join(__dirname, "../client/dist")));
+app.get("/{*path}", (req, res, next) => {
+  if (!(req.get("accept") || "").includes("text/html")) {
+    return res.status(404).json({ mensagem: "Rota não encontrada." });
+  }
+  res.sendFile(path.join(__dirname, "../client/dist/index.html"), (error) => {
+    if (error) next(error);
+  });
+});
+
 db.getConnection()
   .then(async (connection) => {
     try {
