@@ -1,4 +1,4 @@
-export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+export const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:3000")).replace(/\/+$/, "");
 
 export async function apiRequest(path, options = {}) {
   let response;
@@ -185,3 +185,4 @@ export async function sendTeamMessage(clientId, data) {
     body: JSON.stringify(data),
   })).mensagem;
 }
+
