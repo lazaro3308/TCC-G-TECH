@@ -39,4 +39,3 @@ const { stdin: input, stdout: output } = require("node:process");
     await db.end();
   }
 })().catch(() => { console.error("Falha ao criar técnico."); process.exit(1); });
-
