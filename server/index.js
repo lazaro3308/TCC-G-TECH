@@ -23,7 +23,7 @@ const app = express();
 const PORT = +(process.env.PORT || 3000);
 const secret = process.env.JWT_SECRET;
 const production = process.env.NODE_ENV === "production";
-const origin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+const origin = process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173";
 
 // Importância: impede o servidor de subir sem um segredo JWT forte, evitando tokens fáceis de forjar
 if (!secret || secret.length < 32) {
