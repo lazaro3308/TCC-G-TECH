@@ -56,6 +56,38 @@ function CustomerLayout({ user, tickets, onLogout, onCreate, onCancelTicket, onS
   );
 }
 
+function TechnicianProfileLayout({ user, onLogout, onSave }) {
+  const navigate = useNavigate();
+
+  return (
+    <main className="tech-shell tech-profile-page">
+      <header className="tech-header">
+        <div className="tech-brand">
+          <span>G</span>
+          <div><strong>G-TECH</strong><small>PAINEL TÉCNICO</small></div>
+        </div>
+        <div className="tech-user">
+          <span>{user?.nome || user?.name || "Técnico"}</span>
+          <button type="button" onClick={onLogout} title="Sair" aria-label="Sair">Sair</button>
+        </div>
+      </header>
+      <section className="tech-content tech-profile-content">
+        <div className="tech-title">
+          <div>
+            <span className="eyebrow">CONTA DA EQUIPE</span>
+            <h1>Meu perfil</h1>
+            <p>Atualize sua foto e seus dados de contato.</p>
+          </div>
+          <button type="button" className="tech-refresh" onClick={() => navigate("/tecnico")}>
+            Voltar ao painel
+          </button>
+        </div>
+        <Profile user={user} onSave={onSave} />
+      </section>
+    </main>
+  );
+}
+
 function Content() {
   const [user, setUser] = useState(null);
   const [tickets, setTickets] = useState([]);
@@ -147,7 +179,7 @@ function Content() {
   if (user.perfil === "tecnico") {
     return (
       <Routes>
-        <Route path="/perfil" element={<Profile user={user} onSave={onSave} />} />
+        <Route path="/perfil" element={<TechnicianProfileLayout user={user} onLogout={onLogout} onSave={onSave} />} />
         <Route path="/tecnico" element={<TechnicianDashboard user={user} onLogout={onLogout} />} />
         <Route path="/tecnico/conversas" element={<TeamConversations user={user} />} />
         <Route path="*" element={<Navigate to="/tecnico" replace />} />
