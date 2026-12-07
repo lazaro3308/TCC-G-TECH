@@ -55,6 +55,12 @@ export default function TicketChat({ ticketId }) {
     event.target.value = "";
   }
 
+  function handleComposerKeyDown(event) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  }
+
   async function submit(event) {
     event.preventDefault();
     if ((!text.trim() && !image) || sending) return;
@@ -98,7 +104,7 @@ export default function TicketChat({ ticketId }) {
       {error && <p className="chat-error" role="alert">{error}</p>}
       <form className="ticket-chat-form" onSubmit={submit}>
         <label className="chat-attach" title="Anexar imagem"><ImagePlus size={19}/><input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage}/></label>
-        <textarea value={text} onChange={event => setText(event.target.value)} maxLength={2000} rows={2} placeholder="Escreva uma mensagem..." aria-label="Mensagem"/>
+        <textarea value={text} onChange={event => setText(event.target.value)} onKeyDown={handleComposerKeyDown} maxLength={2000} rows={2> placeholder="Escreva uma mensagem..." aria-label="Mensagem"/>
         <button className="button-primary" type="submit" disabled={sending || (!text.trim() && !image)}><Send size={16}/>{sending ? "Enviando..." : "Enviar"}</button>
       </form>
       <p className="chat-hint">Mensagens atualizadas automaticamente · Imagens JPG, PNG ou WEBP até 1 MB</p>

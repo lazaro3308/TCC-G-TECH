@@ -844,14 +844,14 @@ app.get("/conversas/:clienteId/mensagens", auth, async (req, res) => {
       (req.user.perfil === "cliente" && clientId !== req.user.id) ||
       !["cliente", "tecnico"].includes(req.user.perfil)) return res.status(403).json({ mensagem: "Você não tem acesso a esta conversa." });
   try {
-    const [clients] = await db.execute("SELECT id FROM usuarios WHERE id=? AND perfil='cliente' AND ativo=1 LIMIT 1", [clientId]);
+    const [clients] = await db.execute("SELECT id,avatar_url FROM usuarios WHERE id=? AND perfil='cliente' AND ativo=1 LIMIT 1", [clientId]);
     if (!clients.length) return res.status(404).json({ mensagem: "Cliente não encontrado." });
     const [rows] = await db.execute(
       `SELECT m.id,m.cliente_id,m.mensagem,m.imagem_data,m.imagem_tipo,m.criado_em,
         u.id autor_id,u.nome autor_nome,u.perfil autor_perfil
        FROM mensagens_equipe m JOIN usuarios u ON u.id=m.autor_id
        WHERE m.cliente_id=? ORDER BY m.criado_em ASC,m.id ASC LIMIT 300`, [clientId]);
-    return res.json({ mensagens: rows });
+    return res.json({ mensagens: rows, cliente_avatar_url: clients[0].avatar_url || null });
   } catch (error) {
     console.error("Conversa equipe - mensagens:", error.code, error.sqlMessage || error.message);
     return res.status(500).json({ mensagem: "Não foi possível carregar as mensagens." });

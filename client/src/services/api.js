@@ -177,7 +177,7 @@ export async function getTeamConversations() {
   return (await apiRequest("/conversas")).conversas || [];
 }
 export async function getTeamMessages(clientId) {
-  return (await apiRequest(`/conversas/${encodeURIComponent(clientId)}/mensagens`)).mensagens || [];
+  return apiRequest(`/conversas/${encodeURIComponent(clientId)}/mensagens`);
 }
 export async function sendTeamMessage(clientId, data) {
   return (await apiRequest(`/conversas/${encodeURIComponent(clientId)}/mensagens`, {
