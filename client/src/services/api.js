@@ -185,4 +185,3 @@ export async function sendTeamMessage(clientId, data) {
     body: JSON.stringify(data),
   })).mensagem;
 }
-
