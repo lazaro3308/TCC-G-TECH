@@ -3,7 +3,7 @@ services:
     name: gtech-demo
     runtime: node
     plan: free
-    buildCommand: npm ci --prefix client && npm ci --prefix server && npm run build --prefix client
+    buildCommand: npm ci --prefix client --include=dev && npm ci --prefix server && npm run build --prefix client
     startCommand: node server/scripts/inicializar-banco.js && npm start --prefix server
     healthCheckPath: /health
     envVars:
